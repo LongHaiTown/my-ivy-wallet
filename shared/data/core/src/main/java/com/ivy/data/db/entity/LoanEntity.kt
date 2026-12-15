@@ -10,6 +10,9 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import java.time.LocalDateTime
 import java.util.*
+import androidx.room.ColumnInfo
+import com.ivy.base.kotlinxserilzation.KSerializerInstant
+import java.time.Instant
 
 @Suppress("DataClassDefaultValues")
 @Keep
@@ -48,5 +51,13 @@ data class LoanEntity(
     @PrimaryKey
     @SerialName("id")
     @Serializable(with = KSerializerUUID::class)
-    val id: UUID = UUID.randomUUID()
+    val id: UUID = UUID.randomUUID(),
+
+    @ColumnInfo(defaultValue = "0")
+    @SerialName("updatedAt")
+    @Serializable(with = KSerializerInstant::class)
+    val updatedAt: Instant = Instant.EPOCH,
+    @SerialName("deletedAt")
+    @Serializable(with = KSerializerInstant::class)
+    val deletedAt: Instant? = null,
 )

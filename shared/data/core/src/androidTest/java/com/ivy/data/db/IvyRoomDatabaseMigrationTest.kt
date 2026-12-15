@@ -9,6 +9,7 @@ import com.ivy.data.db.migration.Migration123to124_LoanIncludeDateTime
 import com.ivy.data.db.migration.Migration124to125_LoanEditDateTime
 import com.ivy.data.db.migration.Migration126to127_LoanRecordType
 import com.ivy.data.db.migration.Migration129to130_LoanIncludeNote
+import com.ivy.data.db.migration.Migration130to131_SyncMetadata
 import com.ivy.data.model.LoanType
 import io.kotest.matchers.shouldBe
 import org.junit.Rule
@@ -26,6 +27,44 @@ class IvyRoomDatabaseMigrationTest {
         listOf(IvyRoomDatabase.DeleteSEMigration()),
         FrameworkSQLiteOpenHelperFactory()
     )
+
+    @Test
+    fun migrate130to131_SyncMetadata() {
+        val accountId = UUID.randomUUID().toString()
+        helper.createDatabase(TestDb, 130).apply {
+            val insertSql = """
+                INSERT INTO accounts (name, currency, color, icon, orderNum, includeInBalance, isSynced, isDeleted, id)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);
+            """.trimIndent()
+            compileStatement(insertSql).apply {
+                bindString(1, "Cash")
+                bindString(2, "VND")
+                bindLong(3, 123456)
+                bindString(4, "cash")
+                bindDouble(5, 0.0)
+                bindLong(6, 1)
+                bindLong(7, 0)
+                bindLong(8, 0)
+                bindString(9, accountId)
+            }.executeInsert()
+            close()
+        }
+
+        val newDb = helper.runMigrationsAndValidate(
+            TestDb,
+            131,
+            true,
+            Migration130to131_SyncMetadata()
+        )
+
+        newDb.query("SELECT name, updatedAt, deletedAt FROM accounts WHERE id = ?", arrayOf(accountId)).apply {
+            moveToFirst() shouldBe true
+            getString(0) shouldBe "Cash"
+            getLong(1) shouldBe 0L
+            isNull(2) shouldBe true
+        }
+        newDb.close()
+    }
 
     @Test
     fun migrate129to130_LoanIncludeNote() {
