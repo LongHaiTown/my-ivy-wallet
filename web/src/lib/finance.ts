@@ -1,0 +1,186 @@
+import type { Tables } from "@/types/database.types";
+
+export type AccountRow = Tables<"accounts">;
+export type CategoryRow = Tables<"categories">;
+export type TransactionRow = Tables<"transactions">;
+export type BudgetRow = Tables<"budgets">;
+export type TagRow = Tables<"tags">;
+
+export interface AccountWithBalance extends AccountRow {
+  balance: number;
+}
+
+export interface MonthlyPoint {
+  monthKey: string;
+  label: string;
+  income: number;
+  expense: number;
+  net: number;
+}
+
+export interface CategorySpendPoint {
+  categoryId: string;
+  name: string;
+  color: string;
+  amount: number;
+}
+
+export interface BudgetProgress {
+  budget: BudgetRow;
+  spent: number;
+  percent: number;
+}
+
+export function computeAccountBalances(
+  accounts: AccountRow[],
+  transactions: TransactionRow[]
+): AccountWithBalance[] {
+  const balances = new Map<string, number>();
+  for (const acc of accounts) {
+    balances.set(acc.id, 0);
+  }
+
+  for (const tx of transactions) {
+    if (tx.deleted_at || !tx.date_time) continue;
+    const amt = Number(tx.amount) || 0;
+    if (tx.type === "INCOME") {
+      balances.set(tx.account_id, (balances.get(tx.account_id) ?? 0) + amt);
+    } else if (tx.type === "EXPENSE") {
+      balances.set(tx.account_id, (balances.get(tx.account_id) ?? 0) - amt);
+    } else if (tx.type === "TRANSFER") {
+      balances.set(tx.account_id, (balances.get(tx.account_id) ?? 0) - amt);
+      if (tx.to_account_id) {
+        const toAmt = tx.to_amount !== null ? Number(tx.to_amount) : amt;
+        balances.set(
+          tx.to_account_id,
+          (balances.get(tx.to_account_id) ?? 0) + toAmt
+        );
+      }
+    }
+  }
+
+  return accounts.map((acc) => ({
+    ...acc,
+    balance: balances.get(acc.id) ?? 0,
+  }));
+}
+
+export function getMonthKey(date: Date): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, "0");
+  return `${y}-${m}`;
+}
+
+export function computeMonthlySummary(
+  transactions: TransactionRow[],
+  targetMonthKey: string
+) {
+  let income = 0;
+  let expense = 0;
+  let count = 0;
+
+  for (const tx of transactions) {
+    if (tx.deleted_at || !tx.date_time) continue;
+    const mk = getMonthKey(new Date(tx.date_time));
+    if (mk !== targetMonthKey) continue;
+    const amt = Number(tx.amount) || 0;
+    if (tx.type === "INCOME") {
+      income += amt;
+      count++;
+    } else if (tx.type === "EXPENSE") {
+      expense += amt;
+      count++;
+    }
+  }
+
+  const net = income - expense;
+  const savingsRate = income > 0 ? Math.round((net / income) * 100) : 0;
+  return { income, expense, net, savingsRate, count };
+}
+
+export function computeLast6MonthsTrend(
+  transactions: TransactionRow[],
+  referenceDate: Date
+): MonthlyPoint[] {
+  const buckets = new Map<string, MonthlyPoint>();
+  const order: string[] = [];
+
+  for (let i = 5; i >= 0; i--) {
+    const d = new Date(referenceDate.getFullYear(), referenceDate.getMonth() - i, 1);
+    const key = getMonthKey(d);
+    const label = `T${d.getMonth() + 1}/${String(d.getFullYear()).slice(-2)}`;
+    buckets.set(key, { monthKey: key, label, income: 0, expense: 0, net: 0 });
+    order.push(key);
+  }
+
+  for (const tx of transactions) {
+    if (tx.deleted_at || !tx.date_time) continue;
+    const key = getMonthKey(new Date(tx.date_time));
+    const bucket = buckets.get(key);
+    if (!bucket) continue;
+    const amt = Number(tx.amount) || 0;
+    if (tx.type === "INCOME") bucket.income += amt;
+    else if (tx.type === "EXPENSE") bucket.expense += amt;
+  }
+
+  return order.map((k) => {
+    const b = buckets.get(k)!;
+    b.net = b.income - b.expense;
+    return b;
+  });
+}
+
+export function computeCategorySpending(
+  transactions: TransactionRow[],
+  categories: CategoryRow[],
+  targetMonthKey: string,
+  argbToHex: (c: number | null) => string
+): CategorySpendPoint[] {
+  const catMap = new Map(categories.map((c) => [c.id, c]));
+  const totals = new Map<string, number>();
+
+  for (const tx of transactions) {
+    if (tx.deleted_at || !tx.date_time || tx.type !== "EXPENSE") continue;
+    if (getMonthKey(new Date(tx.date_time)) !== targetMonthKey) continue;
+    const cid = tx.category_id ?? "uncategorized";
+    totals.set(cid, (totals.get(cid) ?? 0) + (Number(tx.amount) || 0));
+  }
+
+  return Array.from(totals.entries())
+    .map(([categoryId, amount]) => {
+      const cat = catMap.get(categoryId);
+      return {
+        categoryId,
+        name: cat?.name ?? "Chưa phân loại",
+        color: cat ? argbToHex(cat.color) : "#94a3b8",
+        amount,
+      };
+    })
+    .sort((a, b) => b.amount - a.amount);
+}
+
+export function computeBudgetsProgress(
+  budgets: BudgetRow[],
+  transactions: TransactionRow[],
+  targetMonthKey: string
+): BudgetProgress[] {
+  return budgets.map((budget) => {
+    const catSet = new Set(budget.category_ids ?? []);
+    const accSet = new Set(budget.account_ids ?? []);
+    let spent = 0;
+
+    for (const tx of transactions) {
+      if (tx.deleted_at || !tx.date_time || tx.type !== "EXPENSE") continue;
+      if (getMonthKey(new Date(tx.date_time)) !== targetMonthKey) continue;
+      const catMatch = catSet.size === 0 || (tx.category_id && catSet.has(tx.category_id));
+      const accMatch = accSet.size === 0 || accSet.has(tx.account_id);
+      if (catMatch && accMatch) {
+        spent += Number(tx.amount) || 0;
+      }
+    }
+
+    const limit = Number(budget.amount) || 1;
+    const percent = Math.min(999, Math.round((spent / limit) * 100));
+    return { budget, spent, percent };
+  });
+}
