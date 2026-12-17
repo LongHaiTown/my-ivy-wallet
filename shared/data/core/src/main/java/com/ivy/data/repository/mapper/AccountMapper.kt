@@ -17,7 +17,7 @@ class AccountMapper @Inject constructor(
     private val currencyRepository: CurrencyRepository
 ) {
     suspend fun AccountEntity.toDomain(): Either<String, Account> = either {
-        ensure(!isDeleted) { "Account is deleted" }
+        ensure(!isDeleted && deletedAt == null) { "Account is deleted" }
 
         Account(
             id = AccountId(id),

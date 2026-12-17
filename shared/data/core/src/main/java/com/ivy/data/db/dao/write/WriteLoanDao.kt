@@ -14,7 +14,7 @@ interface WriteLoanDao {
     @Upsert
     suspend fun saveMany(value: List<LoanEntity>)
 
-    @Query("DELETE FROM loans WHERE id = :id")
+    @Query("UPDATE loans SET isDeleted = 1, deletedAt = CAST((julianday('now') - 2440587.5) * 86400000 AS INTEGER), updatedAt = CAST((julianday('now') - 2440587.5) * 86400000 AS INTEGER) WHERE id = :id")
     suspend fun deleteById(id: UUID)
 
     @Query("DELETE FROM loans")

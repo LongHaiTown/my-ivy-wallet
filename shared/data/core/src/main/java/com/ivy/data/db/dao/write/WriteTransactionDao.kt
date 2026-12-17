@@ -17,7 +17,7 @@ interface WriteTransactionDao {
     @Query("DELETE FROM transactions WHERE recurringRuleId = :recurringRuleId AND dateTime IS NULL")
     suspend fun deletedByRecurringRuleIdAndNoDateTime(recurringRuleId: UUID)
 
-    @Query("DELETE FROM transactions WHERE id = :id")
+    @Query("UPDATE transactions SET isDeleted = 1, deletedAt = CAST((julianday('now') - 2440587.5) * 86400000 AS INTEGER), updatedAt = CAST((julianday('now') - 2440587.5) * 86400000 AS INTEGER) WHERE id = :id")
     suspend fun deleteById(id: UUID)
 
     @Query("DELETE FROM transactions WHERE accountId = :accountId")

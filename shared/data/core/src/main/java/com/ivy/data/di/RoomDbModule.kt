@@ -24,6 +24,7 @@ import com.ivy.data.db.dao.write.WritePlannedPaymentRuleDao
 import com.ivy.data.db.dao.write.WriteSettingsDao
 import com.ivy.data.db.dao.write.WriteTagAssociationDao
 import com.ivy.data.db.dao.write.WriteTagDao
+import com.ivy.data.db.dao.sync.SyncDao
 import com.ivy.data.db.dao.write.WriteTransactionDao
 import dagger.Module
 import dagger.Provides
@@ -161,5 +162,10 @@ object RoomDbModule {
     @Provides
     fun provideWriteTagAssociationDao(db: IvyRoomDatabase): WriteTagAssociationDao {
         return db.writeTagAssociationDao
+    }
+
+    @Provides
+    fun provideSyncDao(db: IvyRoomDatabase): SyncDao {
+        return db.syncDao
     }
 }

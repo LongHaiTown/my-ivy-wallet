@@ -136,7 +136,12 @@ fun BoxWithConstraintsScope.SettingsScreen() {
         },
         onSwitchLanguage = {
             viewModel.onEvent(SettingsEvent.SwitchLanguage)
-        }
+        },
+        cloudSync = uiState.cloudSync,
+        onCloudSignIn = { email, password -> viewModel.onEvent(SettingsEvent.CloudSignIn(email, password)) },
+        onCloudSignOut = { viewModel.onEvent(SettingsEvent.CloudSignOut) },
+        onCloudSyncNow = { viewModel.onEvent(SettingsEvent.CloudSyncNow) },
+        onCloudPullFull = { viewModel.onEvent(SettingsEvent.CloudPullFull) },
     )
 }
 
@@ -167,6 +172,11 @@ private fun BoxWithConstraintsScope.UI(
     onSetHideIncome: (Boolean) -> Unit = {},
     onSetStartDateOfMonth: (Int) -> Unit = {},
     onDeleteAllUserData: () -> Unit = {},
+    cloudSync: CloudSyncUiState = CloudSyncUiState(),
+    onCloudSignIn: (String, String) -> Unit = { _, _ -> },
+    onCloudSignOut: () -> Unit = {},
+    onCloudSyncNow: () -> Unit = {},
+    onCloudPullFull: () -> Unit = {},
     onDeleteCloudUserData: () -> Unit = {},
     onSwitchLanguage: () -> Unit = {}
 ) {
@@ -232,6 +242,16 @@ private fun BoxWithConstraintsScope.UI(
             ) {
                 nameModalVisible = true
             }
+
+            Spacer(Modifier.height(16.dp))
+
+            CloudSyncSection(
+                state = cloudSync,
+                onSignIn = onCloudSignIn,
+                onSignOut = onCloudSignOut,
+                onSyncNow = onCloudSyncNow,
+                onPullFull = onCloudPullFull,
+            )
 
 //            Spacer(Modifier.height(20.dp))
 //            Premium()

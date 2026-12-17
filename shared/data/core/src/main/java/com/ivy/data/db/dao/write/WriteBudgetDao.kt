@@ -14,7 +14,7 @@ interface WriteBudgetDao {
     @Upsert
     suspend fun saveMany(value: List<BudgetEntity>)
 
-    @Query("DELETE FROM budgets WHERE id = :id")
+    @Query("UPDATE budgets SET isDeleted = 1, deletedAt = CAST((julianday('now') - 2440587.5) * 86400000 AS INTEGER), updatedAt = CAST((julianday('now') - 2440587.5) * 86400000 AS INTEGER) WHERE id = :id")
     suspend fun deleteById(id: UUID)
 
     @Query("DELETE FROM budgets")
