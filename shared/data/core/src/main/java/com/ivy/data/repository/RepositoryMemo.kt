@@ -32,21 +32,44 @@ class RepositoryMemo<T : Identifiable<TID>, TID : UniqueId> internal constructor
 ) {
 
     private val _memo = mutableMapOf<TID, T>()
-    val items: Map<TID, T> = _memo
-    var findAllMemoized = false
-        private set
+    private var memoVersion = dataObserver.cacheVersion
+    private var _findAllMemoized = false
+
+    val items: Map<TID, T>
+        get() {
+            invalidateIfStale()
+            return _memo
+        }
+
+    val findAllMemoized: Boolean
+        get() {
+            invalidateIfStale()
+            return _findAllMemoized
+        }
+
+    private fun invalidateIfStale() {
+        val currentVersion = dataObserver.cacheVersion
+        if (memoVersion != currentVersion) {
+            _memo.clear()
+            _findAllMemoized = false
+            memoVersion = currentVersion
+        }
+    }
 
     suspend fun findAll(
         findAllOperation: suspend () -> List<T>,
         sortMemo: Collection<T>.() -> List<T>,
     ): List<T> {
-        return if (findAllMemoized) {
+        invalidateIfStale()
+        return if (_findAllMemoized) {
             sortMemo(_memo.values)
         } else {
             withContext(dispatchers.io) {
                 findAllOperation().also {
+                    _memo.clear()
                     memoize(it)
-                    findAllMemoized = true
+                    _findAllMemoized = true
+                    memoVersion = dataObserver.cacheVersion
                 }
             }
         }
@@ -56,7 +79,8 @@ class RepositoryMemo<T : Identifiable<TID>, TID : UniqueId> internal constructor
         id: TID,
         findByIdOperation: suspend (TID) -> T?
     ): T? {
-        return items[id] ?: withContext(dispatchers.io) {
+        invalidateIfStale()
+        return _memo[id] ?: withContext(dispatchers.io) {
             findByIdOperation(id)?.also(::memoize)
         }
     }
@@ -71,6 +95,7 @@ class RepositoryMemo<T : Identifiable<TID>, TID : UniqueId> internal constructor
         writeOperation: suspend (T) -> Unit,
     ) {
         withContext(dispatchers.io) {
+            invalidateIfStale()
             writeOperation(value)
             memoize(value)
             dataObserver.post(getDataWriteSaveEvent(listOf(value)))
@@ -82,6 +107,7 @@ class RepositoryMemo<T : Identifiable<TID>, TID : UniqueId> internal constructor
         writeOperation: suspend (List<T>) -> Unit,
     ) {
         withContext(dispatchers.io) {
+            invalidateIfStale()
             writeOperation(values)
             memoize(values)
             dataObserver.post(getDataWriteSaveEvent(values))
@@ -93,6 +119,7 @@ class RepositoryMemo<T : Identifiable<TID>, TID : UniqueId> internal constructor
         deleteByIdOperation: suspend (TID) -> Unit,
     ) {
         withContext(dispatchers.io) {
+            invalidateIfStale()
             _memo.remove(id)
             deleteByIdOperation(id)
             dataObserver.post(
@@ -105,6 +132,7 @@ class RepositoryMemo<T : Identifiable<TID>, TID : UniqueId> internal constructor
         deleteAllOperation: suspend () -> Unit,
     ) {
         withContext(dispatchers.io) {
+            invalidateIfStale()
             _memo.clear()
             deleteAllOperation()
             dataObserver.post(getDataWriteDeleteEvent(DeleteOperation.All))

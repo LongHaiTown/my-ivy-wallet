@@ -2,6 +2,7 @@ package com.ivy.data.sync
 
 import arrow.core.Either
 import com.ivy.base.TestDispatchersProvider
+import com.ivy.data.DataObserver
 import com.ivy.data.db.dao.sync.SyncDao
 import com.ivy.data.db.entity.AccountEntity
 import io.kotest.matchers.booleans.shouldBeTrue
@@ -61,6 +62,7 @@ class SupabaseSyncEngineFirstSyncTest {
             sessionStore = sessionStore,
             syncDao = syncDao,
             dispatchers = TestDispatchersProvider,
+            dataObserver = DataObserver(),
         )
     }
 
@@ -186,5 +188,68 @@ class SupabaseSyncEngineFirstSyncTest {
         }
         coVerify(exactly = 0) { syncDao.hardDeleteAccountsByIds(any()) }
         coVerify(exactly = 0) { syncDao.hardDeleteCategoriesByIds(any()) }
+    }
+
+    @Test
+    fun `pullFullFromCloud on fresh install cleans onboarding seeds so next sync does not push duplicates`() = runTest {
+        val seedAccId = UUID.randomUUID()
+        val seedCatId = UUID.randomUUID()
+        val cloudAccId = UUID.randomUUID()
+        val cloudCatId = UUID.randomUUID()
+
+        coEvery { syncDao.countActiveTransactions() } returns 0
+        coEvery { syncDao.countActiveLoans() } returns 0
+        coEvery { syncDao.countActivePlannedPaymentRules() } returns 0
+        coEvery { syncDao.countActiveBudgets() } returns 0
+        coEvery { syncDao.findAllAccountIds() } returns listOf(seedAccId)
+        coEvery { syncDao.findAllCategoryIds() } returns listOf(seedCatId)
+        coEvery { syncDao.findAccountById(any()) } returns null
+        coEvery { syncDao.findCategoryById(any()) } returns null
+
+        coEvery {
+            restClient.pullUpdated("accounts", null, AccountDto.serializer(), session.accessToken)
+        } returns Either.Right(
+            listOf(
+                AccountDto(
+                    id = cloudAccId.toString(),
+                    userId = userId,
+                    name = "Cloud Cash",
+                    currency = "VND",
+                    color = -1,
+                    updatedAt = "2026-12-18T04:12:09Z",
+                )
+            )
+        )
+        coEvery {
+            restClient.pullUpdated("categories", null, CategoryDto.serializer(), session.accessToken)
+        } returns Either.Right(
+            listOf(
+                CategoryDto(
+                    id = cloudCatId.toString(),
+                    userId = userId,
+                    name = "Cloud Food",
+                    color = -1,
+                    updatedAt = "2026-12-18T04:12:09Z",
+                )
+            )
+        )
+
+        val deletedAccountsSlot = slot<List<UUID>>()
+        val deletedCategoriesSlot = slot<List<UUID>>()
+        coEvery { syncDao.hardDeleteAccountsByIds(capture(deletedAccountsSlot)) } returns Unit
+        coEvery { syncDao.hardDeleteCategoriesByIds(capture(deletedCategoriesSlot)) } returns Unit
+
+        val result = engine.pullFullFromCloud()
+
+        result.isRight().shouldBeTrue()
+        val report = (result as Either.Right).value
+        report.pushedCount shouldBe 0
+        report.pulledCount shouldBe 2
+
+        deletedAccountsSlot.captured shouldContainExactlyInAnyOrder listOf(seedAccId)
+        deletedCategoriesSlot.captured shouldContainExactlyInAnyOrder listOf(seedCatId)
+        coVerify(exactly = 0) {
+            restClient.upsertBatch(any(), any<List<Any>>(), any<KSerializer<Any>>(), any(), any())
+        }
     }
 }
