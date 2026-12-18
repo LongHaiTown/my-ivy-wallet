@@ -12,6 +12,7 @@ import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.contentType
 import io.ktor.http.isSuccess
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
@@ -27,6 +28,19 @@ class SupabaseRestClient @Inject constructor(
     private val pushChunkSize = 200
     private val pullPageSize = 1000
 
+    // PostgREST requires every object in a batch array to share identical keys (PGRST102)
+    // and explicit nulls so merge-duplicates clears nulled fields on remote rows.
+    @OptIn(ExperimentalSerializationApi::class)
+    private val postgrestJson: Json = Json(json) {
+        encodeDefaults = true
+        explicitNulls = true
+    }
+
+    internal fun <T> encodeBatch(
+        rows: List<T>,
+        itemSerializer: KSerializer<T>,
+    ): String = postgrestJson.encodeToString(ListSerializer(itemSerializer), rows)
+
     suspend fun <T> upsertBatch(
         table: String,
         rows: List<T>,
@@ -36,7 +50,6 @@ class SupabaseRestClient @Inject constructor(
     ): Either<String, Unit> = catch({
         if (rows.isEmpty()) return Either.Right(Unit)
 
-        val listSerializer = ListSerializer(itemSerializer)
         for (chunk in rows.chunked(pushChunkSize)) {
             val response = ktorClient.get().post("${SupabaseConfig.SUPABASE_URL}/rest/v1/$table") {
                 header("apikey", SupabaseConfig.SUPABASE_PUBLISHABLE_KEY)
@@ -46,7 +59,7 @@ class SupabaseRestClient @Inject constructor(
                     parameter("on_conflict", onConflict)
                 }
                 contentType(ContentType.Application.Json)
-                setBody(json.encodeToString(listSerializer, chunk))
+                setBody(encodeBatch(chunk, itemSerializer))
             }
             if (!response.status.isSuccess()) {
                 val err = response.bodyAsText()
@@ -86,7 +99,7 @@ class SupabaseRestClient @Inject constructor(
                 return Either.Left("Pull $table lỗi (${response.status.value}): $err")
             }
             val bodyText = response.bodyAsText()
-            val page = json.decodeFromString(listSerializer, bodyText)
+            val page = postgrestJson.decodeFromString(listSerializer, bodyText)
             result.addAll(page)
             if (page.size < pullPageSize) break
             from += pullPageSize

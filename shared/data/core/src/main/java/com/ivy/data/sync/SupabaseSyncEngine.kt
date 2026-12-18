@@ -2,10 +2,13 @@ package com.ivy.data.sync
 
 import arrow.core.Either
 import arrow.core.raise.either
+import com.ivy.base.model.TransactionType
 import com.ivy.base.threading.DispatchersProvider
 import com.ivy.data.db.dao.sync.SyncDao
 import kotlinx.coroutines.withContext
+import timber.log.Timber
 import java.time.Instant
+import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -127,8 +130,17 @@ class SupabaseSyncEngine @Inject constructor(
             total += rates.size
         }
 
+        val validAccountIds = syncDao.findAllAccountIds().toHashSet()
+        val validCategoryIds = syncDao.findAllCategoryIds().toHashSet()
+        val validTagIds = syncDao.findAllTagIds().toHashSet()
+
         // Tier 2: Depend on Tier 1
-        val rules = syncDao.findUpdatedPlannedPaymentRules(since)
+        val rawRules = syncDao.findUpdatedPlannedPaymentRules(since)
+        val rules = rawRules
+            .filter { it.accountId in validAccountIds }
+            .map { rule ->
+                rule.copy(categoryId = rule.categoryId?.takeIf { it in validCategoryIds })
+            }
         if (rules.isNotEmpty()) {
             restClient.upsertBatch(
                 table = "planned_payment_rules",
@@ -140,7 +152,10 @@ class SupabaseSyncEngine @Inject constructor(
             total += rules.size
         }
 
-        val loans = syncDao.findUpdatedLoans(since)
+        val rawLoans = syncDao.findUpdatedLoans(since)
+        val loans = rawLoans.map { loan ->
+            loan.copy(accountId = loan.accountId?.takeIf { it in validAccountIds })
+        }
         if (loans.isNotEmpty()) {
             restClient.upsertBatch(
                 table = "loans",
@@ -152,7 +167,13 @@ class SupabaseSyncEngine @Inject constructor(
             total += loans.size
         }
 
-        val budgets = syncDao.findUpdatedBudgets(since)
+        val rawBudgets = syncDao.findUpdatedBudgets(since)
+        val budgets = rawBudgets.map { budget ->
+            budget.copy(
+                categoryIdsSerialized = filterSerializedIds(budget.categoryIdsSerialized, validCategoryIds),
+                accountIdsSerialized = filterSerializedIds(budget.accountIdsSerialized, validAccountIds),
+            )
+        }
         if (budgets.isNotEmpty()) {
             restClient.upsertBatch(
                 table = "budgets",
@@ -164,8 +185,16 @@ class SupabaseSyncEngine @Inject constructor(
             total += budgets.size
         }
 
+        val validRuleIds = syncDao.findAllPlannedPaymentRuleIds().toHashSet()
+        val validLoanIds = syncDao.findAllLoanIds().toHashSet()
+
         // Tier 3: Depends on Tier 2
-        val loanRecords = syncDao.findUpdatedLoanRecords(since)
+        val rawLoanRecords = syncDao.findUpdatedLoanRecords(since)
+        val loanRecords = rawLoanRecords
+            .filter { it.loanId in validLoanIds }
+            .map { lr ->
+                lr.copy(accountId = lr.accountId?.takeIf { it in validAccountIds })
+            }
         if (loanRecords.isNotEmpty()) {
             restClient.upsertBatch(
                 table = "loan_records",
@@ -177,8 +206,35 @@ class SupabaseSyncEngine @Inject constructor(
             total += loanRecords.size
         }
 
+        val validLoanRecordIds = syncDao.findAllLoanRecordIds().toHashSet()
+
         // Tier 4: Transactions & Tag Associations
-        val transactions = syncDao.findUpdatedTransactions(since)
+        val rawTransactions = syncDao.findUpdatedTransactions(since)
+        val skippedTxIds = hashSetOf<UUID>()
+        val transactions = rawTransactions.mapNotNull { tx ->
+            val accountOk = tx.accountId in validAccountIds
+            val amountOk = tx.amount > 0.0
+            val transferOk = tx.type != TransactionType.TRANSFER || (
+                tx.toAccountId != null &&
+                    tx.toAccountId != tx.accountId &&
+                    tx.toAccountId in validAccountIds
+                )
+            if (!accountOk || !amountOk || !transferOk) {
+                skippedTxIds.add(tx.id)
+                null
+            } else {
+                tx.copy(
+                    toAccountId = tx.toAccountId?.takeIf { it in validAccountIds },
+                    categoryId = tx.categoryId?.takeIf { it in validCategoryIds },
+                    recurringRuleId = tx.recurringRuleId?.takeIf { it in validRuleIds },
+                    loanId = tx.loanId?.takeIf { it in validLoanIds },
+                    loanRecordId = tx.loanRecordId?.takeIf { it in validLoanRecordIds },
+                )
+            }
+        }
+        if (skippedTxIds.isNotEmpty()) {
+            Timber.w("SupabaseSyncEngine: skipped ${skippedTxIds.size} invalid/orphan transactions before push")
+        }
         if (transactions.isNotEmpty()) {
             restClient.upsertBatch(
                 table = "transactions",
@@ -190,7 +246,13 @@ class SupabaseSyncEngine @Inject constructor(
             total += transactions.size
         }
 
-        val tagAssoc = syncDao.findUpdatedTagAssociations(since)
+        val validTxIds = syncDao.findAllTransactionIds().toHashSet()
+        val rawTagAssoc = syncDao.findUpdatedTagAssociations(since)
+        val tagAssoc = rawTagAssoc.filter { ta ->
+            ta.tagId in validTagIds &&
+                ta.associatedId in validTxIds &&
+                ta.associatedId !in skippedTxIds
+        }
         if (tagAssoc.isNotEmpty()) {
             restClient.upsertBatch(
                 table = "tags_association",
@@ -205,6 +267,11 @@ class SupabaseSyncEngine @Inject constructor(
 
         total
     }
+
+    private fun filterSerializedIds(serialized: String?, validIds: Set<UUID>): String? =
+        parseSerializedUuidList(serialized)
+            .filter { idStr -> runCatching { UUID.fromString(idStr) }.getOrNull() in validIds }
+            .let(::serializeUuidList)
 
     private suspend fun pullAllTables(
         accessToken: String,

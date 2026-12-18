@@ -104,13 +104,7 @@ class ImportViewModel @Inject constructor(
     @ExperimentalStdlibApi
     private suspend fun restoreCSVFile(fileUri: Uri, importType: ImportType): ImportResult {
         return com.ivy.legacy.utils.ioThread {
-            val rawCSV = fileReader.read(
-                uri = fileUri,
-                charset = when (importType) {
-                    ImportType.IVY -> Charsets.UTF_16
-                    else -> Charsets.UTF_8
-                }
-            ).getOrNull()
+            val rawCSV = fileReader.readAutoDetect(uri = fileUri).getOrNull()
             if (rawCSV.isNullOrBlank()) {
                 return@ioThread ImportResult(
                     rowsFound = 0,

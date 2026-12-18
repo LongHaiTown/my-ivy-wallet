@@ -40,6 +40,7 @@ import kotlinx.serialization.json.Json
 import timber.log.Timber
 import java.io.File
 import java.io.FileOutputStream
+import java.time.Instant
 import java.util.UUID
 import javax.inject.Inject
 
@@ -152,7 +153,7 @@ class BackupDataUseCase @Inject constructor(
             val jsonString = try {
                 extractAndReadBackupZip(backupFileUri, onProgress)
             } catch (e: Exception) {
-                fileSystem.read(backupFileUri, Charsets.UTF_16).getOrNull()
+                fileSystem.readAutoDetect(backupFileUri).getOrNull()
             } ?: ""
 
             importJson(jsonString, onProgress, clearCacheDir = true)
@@ -197,7 +198,7 @@ class BackupDataUseCase @Inject constructor(
             error("Didn't unzip exactly one file.")
         }
 
-        return fileSystem.read(filesList[0].toUri(), Charsets.UTF_16).getOrNull()
+        return fileSystem.readAutoDetect(filesList[0].toUri()).getOrNull()
     }
 
     suspend fun importJson(
@@ -246,7 +247,11 @@ class BackupDataUseCase @Inject constructor(
         onProgress: suspend (progressPercent: Double) -> Unit = {}
     ) {
         withContext(dispatchersProvider.io) {
-            transactionWriter.saveMany(completeData.transactions)
+            transactionWriter.saveMany(
+                completeData.transactions.map {
+                    it.copy(updatedAt = Instant.EPOCH, deletedAt = null)
+                }
+            )
             onProgress(0.6)
 
             val accounts = async {
@@ -257,29 +262,68 @@ class BackupDataUseCase @Inject constructor(
                 }
                 accountRepository.saveMany(domainAccounts)
             }
-            val budgets = async { budgetWriter.saveMany(completeData.budgets) }
-            val categories =
-                async { categoryWriter.saveMany(completeData.categories) }
+            val budgets = async {
+                budgetWriter.saveMany(
+                    completeData.budgets.map {
+                        it.copy(updatedAt = Instant.EPOCH, deletedAt = null)
+                    }
+                )
+            }
+            val categories = async {
+                categoryWriter.saveMany(
+                    completeData.categories.map {
+                        it.copy(updatedAt = Instant.EPOCH, deletedAt = null)
+                    }
+                )
+            }
             accounts.await()
             budgets.await()
             categories.await()
 
             onProgress(0.7)
 
-            val loans = async { loanWriter.saveMany(completeData.loans) }
-            val loanRecords =
-                async { loanRecordWriter.saveMany(completeData.loanRecords) }
+            val loans = async {
+                loanWriter.saveMany(
+                    completeData.loans.map {
+                        it.copy(updatedAt = Instant.EPOCH, deletedAt = null)
+                    }
+                )
+            }
+            val loanRecords = async {
+                loanRecordWriter.saveMany(
+                    completeData.loanRecords.map {
+                        it.copy(updatedAt = Instant.EPOCH, deletedAt = null)
+                    }
+                )
+            }
 
             loans.await()
             loanRecords.await()
 
             onProgress(0.8)
 
-            val tags = async { tagsWriter.save(completeData.tags) }
-            val tagAssociations = async { tagAssociationWriter.save(completeData.tagAssociations) }
+            val tags = async {
+                tagsWriter.save(
+                    completeData.tags.map {
+                        it.copy(updatedAt = Instant.EPOCH, deletedAt = null)
+                    }
+                )
+            }
+            val tagAssociations = async {
+                tagAssociationWriter.save(
+                    completeData.tagAssociations.map {
+                        it.copy(updatedAt = Instant.EPOCH, deletedAt = null)
+                    }
+                )
+            }
 
-            val plannedPayments =
-                async { plannedPaymentRuleWriter.saveMany(completeData.plannedPaymentRules) }
+            val plannedPayments = async {
+                plannedPaymentRuleWriter.saveMany(
+                    completeData.plannedPaymentRules.map {
+                        it.copy(updatedAt = Instant.EPOCH, deletedAt = null)
+                    }
+                )
+            }
             val settings = async {
                 settingsWriter.deleteAll()
                 settingsWriter.saveMany(completeData.settings)

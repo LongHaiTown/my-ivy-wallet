@@ -7,6 +7,11 @@ import com.ivy.data.db.entity.LoanEntity
 import com.ivy.data.db.entity.TransactionEntity
 import com.ivy.data.model.LoanType
 import io.kotest.matchers.shouldBe
+import io.ktor.client.HttpClient
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
 import org.junit.Test
 import java.time.Instant
 import java.time.LocalDateTime
@@ -101,5 +106,170 @@ class SupabaseEntityMappersTest {
         val dto = acc.toDto(userId, now)
         dto.updatedAt shouldBe now.toString()
         dto.toEntity().name shouldBe "Tiền mặt"
+    }
+
+    @Test
+    fun `encodeBatch emits uniform keys and explicit nulls for PostgREST`() {
+        val baseJson = Json {
+            ignoreUnknownKeys = true
+            isLenient = true
+        }
+        val restClient = SupabaseRestClient(
+            ktorClient = dagger.Lazy<HttpClient> { error("unused") },
+            json = baseJson,
+        )
+
+        val categoriesJson = restClient.encodeBatch(
+            rows = listOf(
+                CategoryDto(
+                    id = UUID.randomUUID().toString(),
+                    userId = userId,
+                    name = "Ăn uống",
+                    color = -16711936,
+                    icon = null,
+                    orderNum = 0.0,
+                    updatedAt = now.toString(),
+                    deletedAt = null,
+                ),
+                CategoryDto(
+                    id = UUID.randomUUID().toString(),
+                    userId = userId,
+                    name = "Mua sắm",
+                    color = -65536,
+                    icon = "food",
+                    orderNum = 2.0,
+                    updatedAt = now.toString(),
+                    deletedAt = "2026-12-18T00:00:00Z",
+                ),
+            ),
+            itemSerializer = CategoryDto.serializer(),
+        )
+        val categoryArray = Json.parseToJsonElement(categoriesJson).jsonArray
+        val expectedCategoryKeys = setOf(
+            "id",
+            "user_id",
+            "name",
+            "color",
+            "icon",
+            "order_num",
+            "updated_at",
+            "deleted_at",
+        )
+        categoryArray.size shouldBe 2
+        categoryArray[0].jsonObject.keys shouldBe expectedCategoryKeys
+        categoryArray[1].jsonObject.keys shouldBe expectedCategoryKeys
+        categoryArray[0].jsonObject["icon"] shouldBe JsonNull
+        categoryArray[0].jsonObject["deleted_at"] shouldBe JsonNull
+
+        val accountsJson = restClient.encodeBatch(
+            rows = listOf(
+                AccountDto(
+                    id = UUID.randomUUID().toString(),
+                    userId = userId,
+                    name = "Default",
+                    color = -1,
+                    updatedAt = now.toString(),
+                ),
+                AccountDto(
+                    id = UUID.randomUUID().toString(),
+                    userId = userId,
+                    name = "Custom",
+                    currency = "USD",
+                    color = -2,
+                    icon = "bank",
+                    orderNum = 1.5,
+                    includeInBalance = false,
+                    updatedAt = now.toString(),
+                    deletedAt = "2026-12-18T00:00:00Z",
+                ),
+            ),
+            itemSerializer = AccountDto.serializer(),
+        )
+        val accountArray = Json.parseToJsonElement(accountsJson).jsonArray
+        accountArray[0].jsonObject.keys shouldBe accountArray[1].jsonObject.keys
+
+        val budgetsJson = restClient.encodeBatch(
+            rows = listOf(
+                BudgetDto(
+                    id = UUID.randomUUID().toString(),
+                    userId = userId,
+                    name = "Default",
+                    amount = 100.0,
+                    updatedAt = now.toString(),
+                ),
+                BudgetDto(
+                    id = UUID.randomUUID().toString(),
+                    userId = userId,
+                    name = "Custom",
+                    amount = 200.0,
+                    categoryIds = listOf(UUID.randomUUID().toString()),
+                    accountIds = listOf(UUID.randomUUID().toString()),
+                    orderId = 3.0,
+                    updatedAt = now.toString(),
+                    deletedAt = "2026-12-18T00:00:00Z",
+                ),
+            ),
+            itemSerializer = BudgetDto.serializer(),
+        )
+        val budgetArray = Json.parseToJsonElement(budgetsJson).jsonArray
+        budgetArray[0].jsonObject.keys shouldBe budgetArray[1].jsonObject.keys
+
+        val transactionsJson = restClient.encodeBatch(
+            rows = listOf(
+                TransactionDto(
+                    id = UUID.randomUUID().toString(),
+                    userId = userId,
+                    accountId = UUID.randomUUID().toString(),
+                    type = TransactionType.EXPENSE.name,
+                    amount = 10.0,
+                    updatedAt = now.toString(),
+                ),
+                TransactionDto(
+                    id = UUID.randomUUID().toString(),
+                    userId = userId,
+                    accountId = UUID.randomUUID().toString(),
+                    type = TransactionType.TRANSFER.name,
+                    amount = 20.0,
+                    toAccountId = UUID.randomUUID().toString(),
+                    toAmount = 20.0,
+                    title = "Transfer",
+                    description = "Note",
+                    dateTime = now.toString(),
+                    categoryId = UUID.randomUUID().toString(),
+                    dueDate = now.toString(),
+                    recurringRuleId = UUID.randomUUID().toString(),
+                    paidForDateTime = now.toString(),
+                    attachmentUrl = "https://example.com",
+                    loanId = UUID.randomUUID().toString(),
+                    loanRecordId = UUID.randomUUID().toString(),
+                    updatedAt = now.toString(),
+                    deletedAt = "2026-12-18T00:00:00Z",
+                ),
+            ),
+            itemSerializer = TransactionDto.serializer(),
+        )
+        val txArray = Json.parseToJsonElement(transactionsJson).jsonArray
+        txArray[0].jsonObject.keys shouldBe txArray[1].jsonObject.keys
+
+        val tagAssocJson = restClient.encodeBatch(
+            rows = listOf(
+                TagAssociationDto(
+                    userId = userId,
+                    tagId = UUID.randomUUID().toString(),
+                    associatedId = UUID.randomUUID().toString(),
+                    updatedAt = now.toString(),
+                ),
+                TagAssociationDto(
+                    userId = userId,
+                    tagId = UUID.randomUUID().toString(),
+                    associatedId = UUID.randomUUID().toString(),
+                    updatedAt = now.toString(),
+                    deletedAt = "2026-12-18T00:00:00Z",
+                ),
+            ),
+            itemSerializer = TagAssociationDto.serializer(),
+        )
+        val tagAssocArray = Json.parseToJsonElement(tagAssocJson).jsonArray
+        tagAssocArray[0].jsonObject.keys shouldBe tagAssocArray[1].jsonObject.keys
     }
 }

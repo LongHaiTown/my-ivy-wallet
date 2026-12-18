@@ -16,6 +16,8 @@ import androidx.lifecycle.viewModelScope
 import com.ivy.base.legacy.SharedPrefs
 import com.ivy.base.legacy.Theme
 import com.ivy.base.legacy.refreshWidget
+import com.ivy.data.DataObserver
+import com.ivy.data.DataWriteEvent
 import com.ivy.data.backup.BackupDataUseCase
 import com.ivy.data.sync.SupabaseAuthClient
 import com.ivy.data.sync.SupabaseSyncEngine
@@ -68,6 +70,7 @@ class SettingsViewModel @Inject constructor(
     private val supabaseSyncEngine: SupabaseSyncEngine,
     private val syncSessionStore: SyncSessionStore,
     private val syncScheduler: SupabaseSyncScheduler,
+    private val dataObserver: DataObserver,
     @ApplicationContext private val context: Context
 ) : ComposeViewModel<SettingsState, SettingsEvent>() {
 
@@ -412,6 +415,7 @@ class SettingsViewModel @Inject constructor(
 
     private fun logout() {
         viewModelScope.launch {
+            syncScheduler.cancelSync()
             logoutLogic.logout()
         }
     }
@@ -485,6 +489,7 @@ class SettingsViewModel @Inject constructor(
                     cloudStatusMessage.value = err
                 },
                 ifRight = { report ->
+                    dataObserver.post(DataWriteEvent.AllDataChange)
                     refreshWidget(WalletBalanceWidgetReceiver::class.java)
                     cloudIsError.value = false
                     cloudStatusMessage.value =
@@ -506,6 +511,7 @@ class SettingsViewModel @Inject constructor(
                     cloudStatusMessage.value = err
                 },
                 ifRight = { report ->
+                    dataObserver.post(DataWriteEvent.AllDataChange)
                     refreshWidget(WalletBalanceWidgetReceiver::class.java)
                     cloudIsError.value = false
                     cloudStatusMessage.value =

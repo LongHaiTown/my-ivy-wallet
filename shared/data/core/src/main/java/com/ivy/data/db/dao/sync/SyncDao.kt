@@ -80,6 +80,28 @@ interface SyncDao {
     @Query("SELECT * FROM tags_association WHERE tagId = :tagId AND associatedId = :associatedId")
     suspend fun findTagAssociationByKey(tagId: UUID, associatedId: UUID): TagAssociationEntity?
 
+    // --- ID lookups for FK integrity validation before Cloud Push ---
+    @Query("SELECT id FROM accounts")
+    suspend fun findAllAccountIds(): List<UUID>
+
+    @Query("SELECT id FROM categories")
+    suspend fun findAllCategoryIds(): List<UUID>
+
+    @Query("SELECT id FROM tags")
+    suspend fun findAllTagIds(): List<UUID>
+
+    @Query("SELECT id FROM planned_payment_rules")
+    suspend fun findAllPlannedPaymentRuleIds(): List<UUID>
+
+    @Query("SELECT id FROM loans")
+    suspend fun findAllLoanIds(): List<UUID>
+
+    @Query("SELECT id FROM loan_records")
+    suspend fun findAllLoanRecordIds(): List<UUID>
+
+    @Query("SELECT id FROM transactions")
+    suspend fun findAllTransactionIds(): List<UUID>
+
     // --- Batch Upserts for Pull / Cloud Restore ---
     @Upsert
     suspend fun upsertAccounts(items: List<AccountEntity>)
