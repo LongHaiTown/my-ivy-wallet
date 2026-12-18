@@ -1,177 +1,214 @@
->[!IMPORTANT]
->**🚨 Notice: Project No Longer Maintained 🚨**
->
->As of **Nov 5th, 2024**, this project is no longer maintained by the original developers. No further updates, bug fixes, or support will be provided.
->
->- **Pull Requests and Issues**: We will not be reviewing or merging pull requests, nor responding to issues or discussions.
->
->- **Forking and Future Development**: In accordance with the [GPL-3.0 License](LICENSE), you are encouraged to **fork this repository** to continue development independently. You are free to modify, distribute, and release your own versions under the same license.
->
->- **Disclaimer of Liability**:
->  - **"As-Is" Basis**: This software is provided on an "as-is" basis without any warranties or conditions of any kind, either express or implied.
->  - **No Liability**: The original maintainers shall not be liable for any claims, damages, or other liabilities arising from the use, modification, or distribution of this software.
->  - **User Responsibility**: Users and developers who choose to use or fork this project assume all risks and responsibilities associated with its use and further development.
->
->For more information, please refer to the [LICENSE](LICENSE) file.
+# My Ivy Wallet
 
-[![Latest Release](https://img.shields.io/github/v/release/Ivy-Apps/ivy-wallet)](https://github.com/Ivy-Apps/ivy-wallet/releases)
-[![APK](https://github.com/Ivy-Apps/ivy-wallet/actions/workflows/apk.yml/badge.svg)](https://github.com/Ivy-Apps/ivy-wallet/actions/workflows/apk.yml)
-[![Telegram Group](https://img.shields.io/badge/Telegram-2CA5E0?style=for-the-badge&logo=telegram&logoColor=white)](https://t.me/+ETavgioAvWg4NThk)
+[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
+[![Android: Kotlin & Compose](https://img.shields.io/badge/Android-Kotlin%20%2B%20Compose-7F52FF?logo=kotlin&logoColor=white)](app/)
+[![Desktop: Tauri v2](https://img.shields.io/badge/Desktop-Tauri%20v2%20%2B%20Rust-FFC131?logo=tauri&logoColor=black)](desktop/)
+[![Sync: Self-Hosted Supabase](https://img.shields.io/badge/Sync-Supabase%20PostgreSQL-3ECF8E?logo=supabase&logoColor=white)](supabase/schema_v1.sql)
 
-[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0)
-[![GitHub Repo stars](https://img.shields.io/github/stars/Ivy-Apps/ivy-wallet?style=social)](https://github.com/Ivy-Apps/ivy-wallet/stargazers)
-[![Fork Ivy Wallet](https://img.shields.io/github/forks/Ivy-Apps/ivy-wallet?logo=github&style=social)](https://github.com/Ivy-Apps/ivy-wallet/fork)
+> **An independent, actively developed fork of [Ivy Wallet](https://github.com/Ivy-Apps/ivy-wallet) (archived Nov 2024).**  
+> Built to preserve Ivy Wallet's **offline-first** personal finance experience on Android while adding **bring-your-own Supabase 2-way sync**, a native **Desktop PC app (Tauri v2)**, and an **AI-First / Local MCP** roadmap.
 
-# [Ivy Wallet: money manager](https://play.google.com/store/apps/details?id=com.ivy.wallet)
+---
 
-|                                                                                                            |                                                                                                            |                                                                                                            |                                                                                                            |
-|:----------------------------------------------------------------------------------------------------------:|:----------------------------------------------------------------------------------------------------------:|:----------------------------------------------------------------------------------------------------------:|:----------------------------------------------------------------------------------------------------------:|
-| ![1](https://user-images.githubusercontent.com/5564499/189540998-4d6cdcd3-ab4d-40f7-85d4-c82fe8a017d1.png) | ![2](https://user-images.githubusercontent.com/5564499/189541011-1ebbd8b6-50fe-432a-91e2-59206efe99ce.png) | ![3](https://user-images.githubusercontent.com/5564499/189541023-35e7f163-d639-4466-9a91-c56890d5a28e.png) | ![4](https://user-images.githubusercontent.com/5564499/189541027-d352314c-fd5c-43eb-82ad-4aba14c7b0fa.png) |
-| ![5](https://user-images.githubusercontent.com/5564499/189541030-1a0d7948-33af-420b-b126-936d0211c93f.png) | ![6](https://user-images.githubusercontent.com/5564499/189541035-621c4511-5ec7-4d3f-b08e-925d8da95472.png) | ![7](https://user-images.githubusercontent.com/5564499/189541127-7adf5bfa-0652-461c-80f1-076b7179eb6c.png) | ![8](https://user-images.githubusercontent.com/5564499/189541040-7cab633e-be4c-40b2-a2c6-890a15edf805.png) |
+## Overview & Architecture
 
-Ivy Wallet is a free and open source **money management android app**. It's written using **100% Kotlin and Jetpack Compose**. It's designed to help you keep track of your personal finances with ease.
+**My Ivy Wallet** keeps your financial data 100% under your control:
 
-Think of Ivy Wallet as a manual expense tracker that tries to replace the good old spreadsheet for managing your finances.
+- **Offline-First by Default:** Both the Android app (Room SQLite) and Desktop app (IndexedDB) work without an account or internet connection.
+- **Bring-Your-Own Cloud Sync:** Optionally connect your own free [Supabase](https://supabase.com) PostgreSQL project with strict Row Level Security (`auth.uid() = user_id`) to sync across Android and Desktop.
+- **AI-First Vision (Planned):** Designed from the database layer up so your local AI agents (Antigravity, Claude Code, Cursor, Claude Desktop) can safely query analytics and log transactions via a **Local MCP Server (`ivy-wallet-mcp`)**.
 
-**Do you know? Ask yourself.**
+```mermaid
+flowchart LR
+    Android["Android App\nKotlin + Compose\nRoom DB v131 (Offline-First)"]
+    Supabase["Your Supabase Project\nPostgreSQL (10 tables) + RLS\nEmail/Password Auth"]
+    Desktop["Desktop PC App\nTauri v2 + Rust + React\nIndexedDB (Offline-First)"]
+    MCP["Local AI Agents (Planned)\nAntigravity / Claude Code / Cursor\nvia ivy-wallet-mcp"]
 
-1) How much money do I have in total?
+    Android <-->|"2-Way Delta Sync\n(updated_at / deleted_at)"| Supabase
+    Desktop <-->|"Optional Cloud Sync\nor .zip/.json/.csv Backup"| Supabase
+    MCP -.->|"User JWT + RLS\n(Read & Safe Write)"| Supabase
+```
 
-2) How much did I spend this month and what did I spend it on?
+---
 
-3) How much can I spend and still meet my financial goals?
+## Implemented Features
 
-A money management app can help you answer these questions.
+### 1. Android App (`app/`, `feature/`, `shared/`)
+- **Room Database Migration (`v130 → v131`):** Added UTC sync metadata (`created_at`, `updated_at`, `deleted_at`) across all 10 active business tables with soft-delete support so deletions propagate cleanly across devices.
+- **Bidirectional Supabase Sync Engine (`SupabaseSyncEngine`):**
+  - Delta push/pull ordered by foreign-key dependencies (accounts/categories/tags/exchange rates → planned rules/loans/budgets → loan records → transactions/tag associations).
+  - Conflict resolution via Last-Write-Wins (`updated_at` UTC) and soft deletes (`deleted_at`).
+  - Background periodic & on-demand sync via **WorkManager** (`SupabaseSyncWorker`, `SupabaseSyncScheduler`).
+  - **Settings → Cloud Sync UI (`CloudSyncSection`):** Sign in with your Supabase Email/Password account, trigger manual sync, and inspect sync status.
+- **Backup & Sync Reliability Fixes:**
+  - Auto-detection for UTF-16 / UTF-8 BOM when importing/restoring Ivy backups.
+  - Orphan foreign-key & invalid transfer sanitization before cloud push.
+  - PostgREST `PGRST102` serialization fix (`encodeDefaults = true`, `explicitNulls = true`).
 
-Ivy Wallet may lack some of the features you're looking for, but it truly shines in its user interface and experience, as well as its simplicity and customization options. This was recognized in the ["Top/Best Android App in 2021/2022 charts"](https://youtube.com/playlist?list=PLguJN0waG1-eSzKMuFMIULrR3MlqJ3cAE) by the YouTube tech community.
+### 2. Desktop PC App (`desktop/` — Tauri v2 + Rust + React)
+- **Offline-First Native App:** Runs standalone via Tauri v2 + WebView2 (`.exe` / `.msi` on Windows) with local **IndexedDB** storage (`10` object stores) — no cloud login required to start.
+- **Synced Ivy Design System:** Reuses Ivy Wallet's Light/Dark theme tokens, ARGB account/category color badges, and **80 SVG icons** converted directly from Android vector drawables (`shared/ui`).
+- **Core Personal Finance Workflows:** Overview dashboard with charts (Recharts), Transactions management with transfer validation, Accounts / Categories / Tags / Budgets management, and Settings (`localStorage` preferences, privacy hide-balance shortcut `Ctrl+H`, financial month start day).
+- **Android-Compatible Backup & Import Wizard:**
+  - 4-step Import Wizard supporting Android Ivy `.zip` (UTF-16) / `.json`, Desktop Cloud JSON, and Ivy CSV (Android 15-column & Desktop 11-column) with dry-run preview and `merge` / `replace` modes.
+  - Native Windows **Save As** export (`tauri-plugin-dialog`) for CSV (UTF-8 BOM for Excel), Desktop JSON, and Android-compatible `.zip` backup.
+- **Desktop Integration:** System Tray icon with configurable `Close to Tray` behavior.
+- **Optional Supabase Cloud Sync:** Sign in at onboarding or anytime in **Settings → Cloud Sync** to push local offline data to Supabase, pull/cache cloud data locally, or sign back out to offline mode.
 
-<a href='https://play.google.com/store/apps/details?id=com.ivy.wallet&utm_source=github&pcampaignid=pcampaignidMKT-Other-global-all-co-prtnr-py-PartBadge-Mar2515-1'><img alt='Get it on Google Play' src='https://play.google.com/intl/en_us/badges/static/images/badges/en_badge_web_generic.png' width="323" height="125"/></a>
+---
 
-> Join our **[private Telegram Community](https://t.me/+ETavgioAvWg4NThk)**.
+## Self-Hosted Supabase Sync Setup
 
-> To support our free open source project, please give it a star. ⭐
-> This means a lot to us. Thank you so much! [![GitHub Repo stars](https://img.shields.io/github/stars/Ivy-Apps/ivy-wallet?style=social)](https://github.com/Ivy-Apps/ivy-wallet/stargazers)
+Each user hosts their own Supabase instance — **there is no shared third-party server**. Follow these steps to enable 2-way sync between Android and Desktop:
 
-## Project Requirements
+### Step 1: Create a Supabase Project
+1. Sign up or log in at [supabase.com](https://supabase.com) and click **New Project**.
+2. Choose a name, database password, and region, then wait for the project to initialize.
 
-- Java 17+
-- The **latest stable** Android Studio (for easy install use [JetBrains Toolbox](https://www.jetbrains.com/toolbox-app/))
+### Step 2: Apply the Database Schema & RLS Policies
+1. In your Supabase Dashboard, open **SQL Editor → New Query**.
+2. Copy the entire contents of [`supabase/schema_v1.sql`](supabase/schema_v1.sql) and click **Run**.
+3. This creates all **10 synced tables** (`accounts`, `categories`, `tags`, `planned_payment_rules`, `loans`, `loan_records`, `budgets`, `transactions`, `tags_association`, `exchange_rates`), foreign-key & delta-sync indexes, and strict **Row Level Security (RLS)** policies (`auth.uid() = user_id`).
 
-### Initialize the project
+### Step 3: Configure Authentication (Single-User Recommended)
+1. Go to **Authentication → Providers** and ensure **Email** is enabled.
+2. Go to **Authentication → Users → Add user → Create new user** to create your personal email & password (check **Auto Confirm User**).
+3. *(Recommended for personal use)* Under **Authentication → Sign In / Providers**, disable **Allow new users to sign up** so only your account can access the project.
 
-**1. Fork and clone the repo**
+### Step 4: Copy Your API Credentials
+1. Go to **Project Settings → API** (or **API Keys**).
+2. Copy:
+   - **Project URL** (e.g. `https://<your-project-ref>.supabase.co`)
+   - **Publishable Key** (`sb_publishable_...`, or legacy `anon` public key)
+   > **Security note:** Never put your `service_role` / `secret` key in the Android or Desktop apps. RLS protects your data using your authenticated user JWT.
 
-Instructions in [CONTRIBUTING.md](./CONTRIBUTING.md).
+### Step 5: Connect Android & Desktop
 
-### Need help?
+#### Android Configuration
+1. Open [`shared/data/core/src/main/java/com/ivy/data/sync/SupabaseConfig.kt`](shared/data/core/src/main/java/com/ivy/data/sync/SupabaseConfig.kt) and replace `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` with your own values:
+   ```kotlin
+   object SupabaseConfig {
+       const val SUPABASE_URL = "https://<your-project-ref>.supabase.co"
+       const val SUPABASE_PUBLISHABLE_KEY = "sb_publishable_..."
+   }
+   ```
+2. Build and install the Android app (see [Getting Started](#getting-started)).
+3. Inside the app, open **Settings → Cloud Sync**, sign in with your Supabase Email & Password, and tap **Sync Now**.
 
-Join our Telegram community and drop a message in the "Development" topic.
+#### Desktop Configuration
+1. Copy `desktop/.env.example` to `desktop/.env`:
+   ```bash
+   cp desktop/.env.example desktop/.env
+   ```
+2. Fill in your Supabase credentials in `desktop/.env`:
+   ```env
+   VITE_SUPABASE_URL=https://<your-project-ref>.supabase.co
+   VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
+   ```
+   *(If you skip this file, the Desktop app still launches and works in 100% Offline mode.)*
+3. Launch the Desktop app and sign in via the welcome screen's **Cloud Sync** option or **Settings → Cloud Sync**.
 
-[![Telegram Group](https://img.shields.io/badge/Telegram-2CA5E0?style=for-the-badge&logo=telegram&logoColor=white)](https://t.me/+ETavgioAvWg4NThk)
+---
 
-## Learning Materials
+## Getting Started (Build & Run)
 
-Ivy Wallet is a great place to code and learn. That's why we also link to great learning materials (books, articles, videos), check them out in **[docs/resources 📚](docs/resources/)**.
+### Android App
 
-Make sure to check out our short **[Developer Guidelines 🏗️](docs/Guidelines.md)** to learn more about the technical side of the Ivy Wallet.
+**Requirements:**
+- JDK **17+**
+- Android Studio (latest stable) with Android SDK **35** (compileSdk) & **36** (targetSdk)
+
+**Commands:**
+```bash
+# Build Debug APK
+./gradlew :app:assembleDebug --console=plain
+
+# Run sync unit tests
+./gradlew :shared:data:core:testDebugUnitTest --console=plain
+```
+
+### Desktop PC App (`desktop/`)
+
+**Requirements:**
+- Node.js **20+** & **pnpm** (`10.x`)
+- **Rust** toolchain (`rustc` / `cargo`) — required for Tauri native build
+- On Windows: **Microsoft Visual Studio C++ Build Tools** (Desktop development with C++ workload) & WebView2
+
+**Commands:**
+```bash
+cd desktop
+pnpm install
+
+# Run frontend in browser (offline/cloud preview)
+pnpm dev
+
+# Type-check & production frontend build
+pnpm build
+
+# Run native Tauri desktop app in dev mode
+pnpm tauri dev
+
+# Build native installer (.msi / .exe on Windows)
+pnpm tauri build
+```
+
+---
+
+## Roadmap: AI-First & Local MCP (`ivy-wallet-mcp`)
+
+The next major milestone transforms **My Ivy Wallet** into an **AI-First personal finance workspace** where your own local AI assistant (Antigravity, Claude Code, Cursor, Claude Desktop) interacts directly with your self-hosted Supabase database via the **Model Context Protocol (MCP)**.
+
+### Planned Architecture (2 Layers)
+1. **Local MCP Server (`ivy-wallet-mcp` — TypeScript / Node.js):**
+   - Authenticates strictly with your Supabase user JWT + RLS (never `service_role`).
+   - **Read & Analytics Tools:**
+     - `get_balances` — Per-account balances separating spendable balance (`include_in_balance = true`) vs. savings and total net worth.
+     - `get_monthly_summary` — Monthly income, expenses, net cash flow, and savings rate (`YYYY-MM`).
+     - `get_budget_progress` — Budget usage and remaining daily allowance.
+     - `search_transactions` — Filter by date range, account, category, tag, type, or keyword.
+     - `get_spending_breakdown` — Spending grouped by category or tag system (e.g. 6-JARS tags).
+   - **Safe Write Tools (Android Sync–Compatible):**
+     - `add_transaction`, `add_transfer`, `update_transaction` — Always generate valid UUIDs and UTC `updated_at` timestamps so changes sync seamlessly back to Android and Desktop.
+     - `soft_delete_transaction` — Soft-deletes (`deleted_at = NOW()`) instead of hard `DELETE` to preserve sync integrity.
+     - `bulk_import_transactions` — Batch-insert user-reviewed entries from receipt images or bank CSV statements with deduplication.
+2. **Personal Agent Skill (`my-ivy-wallet`):**
+   - Teaches local AI agents your personal accounts, categories, tagging rules (such as 6-JARS), and enforces safety guardrails (always summarize & ask for user confirmation before any write/delete; never hard-delete; exclude future planned transactions from current balance calculations).
+
+---
+
+## Project Structure
+
+```text
+my-ivy-wallet/
+├── app/                # Android application entry point
+├── feature/            # Android feature modules (home, transactions, settings/CloudSyncSection, budgets, ...)
+├── shared/
+│   ├── data/core/      # Room DB v131, SyncDao, SupabaseSyncEngine, WorkManager sync worker
+│   └── ui/             # Ivy Design System, themes, and vector drawable icons
+├── desktop/            # Native Desktop PC App (Tauri v2 + Rust + Vite/React/TypeScript)
+│   ├── src/            # React UI, IndexedDB offline store, Supabase client, import/export
+│   └── src-tauri/      # Rust commands (ZIP/CSV/JSON I/O, System Tray, window lifecycle)
+├── supabase/
+│   └── schema_v1.sql   # Self-hosted PostgreSQL schema (10 tables + RLS + indexes)
+├── docs/               # Upstream developer guidelines and learning resources
+└── LICENSE             # GNU General Public License v3.0
+```
+
+---
 
 ## Tech Stack
 
-### Core
+| Layer | Technologies |
+|---|---|
+| **Android** | Kotlin `2.0.20`, Jetpack Compose `1.6.8`, Material 3, Room `2.6.1`, Hilt `2.52`, Ktor `2.3.12`, WorkManager `2.9.1`, Kotlinx Serialization, Arrow, Coroutines & Flow |
+| **Desktop PC** | Tauri v2 (Rust), Vite `6`, React `19`, TypeScript `5.8`, Tailwind CSS v4, Recharts, `@supabase/supabase-js`, IndexedDB |
+| **Cloud Sync** | Self-hosted Supabase (PostgreSQL, PostgREST, GoTrue Email/Password Auth, Row Level Security) |
 
-- 100% [Kotlin](https://kotlinlang.org/)
-- 100% [Jetpack Compose](https://developer.android.com/jetpack/compose)
-- [Material3 design](https://m3.material.io/) (UI components)
-- [Kotlin Coroutines](https://kotlinlang.org/docs/coroutines-overview.html) (structured concurrency)
-- [Kotlin Flow](https://kotlinlang.org/docs/flow.html) (reactive data stream)
-- [Hilt](https://dagger.dev/hilt/) (DI)
-- [ArrowKt](https://arrow-kt.io/) (functional programming)
+---
 
+## License & Attribution
 
-### Testing
-- [JUnit4](https://github.com/junit-team/junit4) (test framework, compatible with Android)
-- [Kotest](https://kotest.io/) (unit test assertions)
-- [Paparazzi](https://github.com/cashapp/paparazzi) (screenshot testing)
+This project is licensed under the **GNU General Public License v3.0** — see [LICENSE](LICENSE) for details.
 
-### Local Persistence
-- [DataStore](https://developer.android.com/topic/libraries/architecture/datastore) (key-value storage)
-- [Room DB](https://developer.android.com/training/data-storage/room) (SQLite ORM)
-
-### Networking
-- [Ktor client](https://ktor.io/docs/getting-started-ktor-client.html) (HTTP client)
-- [Kotlinx Serialization](https://github.com/Kotlin/kotlinx.serialization) (JSON serialization)
-
-### Build & CI
-- [Gradle KTS](https://docs.gradle.org/current/userguide/kotlin_dsl.html) (Kotlin DSL)
-- [Gradle convention plugins](https://docs.gradle.org/current/samples/sample_convention_plugins.html) (build logic)
-- [Gradle version catalogs](https://developer.android.com/build/migrate-to-catalogs) (dependencies versions)
-- [GitHub Actions](https://github.com/Ivy-Apps/ivy-wallet/actions) (CI/CD)
-- [Fastlane](https://fastlane.tools/) (uploads the app to the Google Play Store)
-
-### Other
-- [Firebase Crashlytics](https://firebase.google.com/products/crashlytics) (stability monitoring)
-- [Timber](https://github.com/JakeWharton/timber) (logging)
-- [Detekt](https://github.com/detekt/detekt) (linter)
-- [Ktlint](https://github.com/pinterest/ktlint) (linter)
-- [Slack's compose-lints](https://slackhq.github.io/compose-lints/) (linter)
-
-## Contribute
-
-**Want to contribute?** See **[CONTRIBUTING.md](/CONTRIBUTING.md)** [![Fork Ivy Wallet](https://img.shields.io/github/forks/Ivy-Apps/ivy-wallet?logo=github&style=social)](https://github.com/Ivy-Apps/ivy-wallet/fork)
-
-### Contributors Wall:
-
-<a href="https://github.com/ILIYANGERMANOV/ivy-wallet/graphs/contributors">
-  <img alt="contributors graph" src="https://contrib.rocks/image?repo=Ivy-Apps/ivy-wallet" />
-</a>
-<br>
-<br>
-
-_Note: It may take up to 24 hours for the [contrib.rocks](https://contrib.rocks/preview?repo=Ivy-Apps%2Fivy-wallet) plugin to update._ 
-
-**P.S.** You'll also be recognized in a special "Contributors" section. We salute you! 👏
-
-## Creative Contributors
-
-Folks that helped Ivy Wallet in a non-dev creative ways that can't be captured on GitHub.
-
-### Creative Contributors Wall:
-
-<!-- <div align="center">
-  <a href="URL_TO_CONTRIBUTION">
-    <img src="URL_TO_PERSONS_PHOTO" width="100px;" alt="PERSON'S PHOTO"/><br>
-    <strong>USERNAME</strong><br>
-    <small>MESSAGE_FOR_THEIR_CONTRIBUTION</small>
-  </a>
-</div> -->
-
-<div style="text-align: center">
-    <img src="https://avatars.githubusercontent.com/u/62771583?v=4" width="100px;" alt="Stefan Ilijev - Desinger"/><br>
-    <strong>Stefan Ilijev</strong><br>
-    <small>Co-founder and designer of Ivy Wallet. Created the <a href="https://www.figma.com/file/kSwIa07jcHEHZXo6rzx7dn/Design-System?node-id=0%3A1&mode=dev">Ivy design system</a>.</small>
-    <br/>
-    <br/>
-</div>
-
-<div style="text-align: center">
-    <img src="https://avatars.githubusercontent.com/u/86833171?v=4" width="100px;" alt="Aditya [ADX]"/><br>
-    <strong><a href="https://github.com/adx69" >Aditya</a> </strong><br>
-    <br/>
-</div>
-
-<div style="text-align: center">
-    <img src="https://avatars.githubusercontent.com/u/130169485?v=4" width="100px;" alt="Shymom [SSI]"/><br>
-    <strong><a href="https://github.com/SHYMOM" >Shymom</a> </strong><br>
-    <br/>
-</div>
-
-
-## Community Projects
-
-> ⚠️ Disclaimer: The community projects listed are independently developed and not affiliated with Ivy Apps Ltd. Consequently, we cannot vouch for their functionality, security or intentions. Your engagement with these projects is solely at your own discretion and risk. Ivy Apps Ltd explicitly disclaims any warranties, express or implied, and shall not be held liable for any damages or losses resulting from the use of these community-developed projects.
-> 
-### [ivy-wallet-web](https://github.com/pratikkabade/ivy-wallet-web) by [Pratik Kabade](https://github.com/pratikkabade)
-
-This community-developed project allows users to conveniently access Ivy Wallet through their **web browsers**, ensuring a smooth experience across multiple platforms.
-- [GitHub URL](https://github.com/pratikkabade/ivy-wallet-web)
-- [Web app URL](https://ivy-wallet-web.vercel.app/)
+**My Ivy Wallet** is an independent fork of [Ivy-Apps/ivy-wallet](https://github.com/Ivy-Apps/ivy-wallet) and is not affiliated with or endorsed by Ivy Apps Ltd. Full credit and gratitude go to the original Ivy Wallet creators, designers, and open-source contributors who built the foundation of this app.
