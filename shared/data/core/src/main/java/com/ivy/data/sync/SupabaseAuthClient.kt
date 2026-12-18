@@ -55,6 +55,9 @@ class SupabaseAuthClient @Inject constructor(
     private val sessionStore: SyncSessionStore,
 ) {
     suspend fun signIn(email: String, password: String): Either<String, SyncSession> = catch({
+        if (!SupabaseConfig.isConfigured) {
+            return Either.Left("Supabase chưa được cấu hình (thiếu SUPABASE_URL / SUPABASE_PUBLISHABLE_KEY trong local.properties).")
+        }
         val response = ktorClient.get().post("${SupabaseConfig.SUPABASE_URL}/auth/v1/token?grant_type=password") {
             header("apikey", SupabaseConfig.SUPABASE_PUBLISHABLE_KEY)
             contentType(ContentType.Application.Json)

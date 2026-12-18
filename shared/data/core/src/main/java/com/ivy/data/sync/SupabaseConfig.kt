@@ -1,6 +1,11 @@
 package com.ivy.data.sync
 
+import com.ivy.data.BuildConfig
+
 object SupabaseConfig {
-    const val SUPABASE_URL = "https://lidonktqiazoxwzlkbvm.supabase.co"
-    const val SUPABASE_PUBLISHABLE_KEY = "sb_publishable_r7wZxDU6zTOwSv2wzZFxVQ_8YjCHLt5"
+    const val SUPABASE_URL: String = BuildConfig.SUPABASE_URL
+    const val SUPABASE_PUBLISHABLE_KEY: String = BuildConfig.SUPABASE_PUBLISHABLE_KEY
+
+    val isConfigured: Boolean
+        get() = SUPABASE_URL.isNotBlank() && SUPABASE_PUBLISHABLE_KEY.isNotBlank()
 }

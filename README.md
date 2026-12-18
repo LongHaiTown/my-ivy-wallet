@@ -86,13 +86,12 @@ Each user hosts their own Supabase instance — **there is no shared third-party
 ### Step 5: Connect Android & Desktop
 
 #### Android Configuration
-1. Open [`shared/data/core/src/main/java/com/ivy/data/sync/SupabaseConfig.kt`](shared/data/core/src/main/java/com/ivy/data/sync/SupabaseConfig.kt) and replace `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` with your own values:
-   ```kotlin
-   object SupabaseConfig {
-       const val SUPABASE_URL = "https://<your-project-ref>.supabase.co"
-       const val SUPABASE_PUBLISHABLE_KEY = "sb_publishable_..."
-   }
+1. Create or open `local.properties` in the repository root (gitignored) and add your Supabase credentials (environment variables `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` are also supported):
+   ```properties
+   SUPABASE_URL=https://<your-project-ref>.supabase.co
+   SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
    ```
+   *(If omitted, the Android app still builds and runs in 100% Offline mode.)*
 2. Build and install the Android app (see [Getting Started](#getting-started)).
 3. Inside the app, open **Settings → Cloud Sync**, sign in with your Supabase Email & Password, and tap **Sync Now**.
 
