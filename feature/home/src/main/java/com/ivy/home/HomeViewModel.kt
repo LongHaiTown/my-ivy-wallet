@@ -3,6 +3,7 @@ package com.ivy.home
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -12,9 +13,13 @@ import com.ivy.base.legacy.Transaction
 import com.ivy.base.legacy.TransactionHistoryItem
 import com.ivy.base.time.TimeConverter
 import com.ivy.base.time.TimeProvider
+import com.ivy.data.DataObserver
+import com.ivy.data.DataWriteEvent
 import com.ivy.data.model.primitive.AssetCode
 import com.ivy.data.repository.CategoryRepository
 import com.ivy.data.repository.mapper.TransactionMapper
+import com.ivy.data.sync.SupabaseSyncEngine
+import com.ivy.data.sync.SyncSessionStore
 import com.ivy.domain.features.Features
 import com.ivy.domain.usecase.exchange.SyncExchangeRatesUseCase
 import com.ivy.frp.fixUnit
@@ -39,6 +44,7 @@ import com.ivy.legacy.utils.ioThread
 import com.ivy.navigation.BalanceScreen
 import com.ivy.navigation.MainScreen
 import com.ivy.navigation.Navigation
+import com.ivy.navigation.SettingsScreen
 import com.ivy.ui.ComposeViewModel
 import com.ivy.wallet.domain.action.account.AccountsAct
 import com.ivy.wallet.domain.action.global.StartDayOfMonthAct
@@ -63,6 +69,8 @@ import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.math.BigDecimal
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import javax.inject.Inject
 
 @Stable
@@ -92,7 +100,10 @@ class HomeViewModel @Inject constructor(
     private val transactionMapper: TransactionMapper,
     private val timeProvider: TimeProvider,
     private val timeConverter: TimeConverter,
-    private val features: Features
+    private val features: Features,
+    private val supabaseSyncEngine: SupabaseSyncEngine,
+    private val syncSessionStore: SyncSessionStore,
+    private val dataObserver: DataObserver,
 ) : ComposeViewModel<HomeState, HomeEvent>() {
     private var currentTheme by mutableStateOf(Theme.AUTO)
     private var name by mutableStateOf("")
@@ -132,6 +143,9 @@ class HomeViewModel @Inject constructor(
     private var hideBalance by mutableStateOf(false)
     private var hideIncome by mutableStateOf(false)
     private var expanded by mutableStateOf(true)
+    private var isCloudSyncing by mutableStateOf(false)
+    private var cloudSyncError by mutableStateOf<String?>(null)
+    private var cloudSyncSummary by mutableStateOf<String?>(null)
 
     @Composable
     override fun uiState(): HomeState {
@@ -154,7 +168,8 @@ class HomeViewModel @Inject constructor(
             hideBalance = getHideBalance(),
             expanded = getExpanded(),
             hideIncome = getHideIncome(),
-            shouldShowAccountSpecificColorInTransactions = getShouldShowAccountSpecificColorInTransactions()
+            shouldShowAccountSpecificColorInTransactions = getShouldShowAccountSpecificColorInTransactions(),
+            cloudSync = getCloudSyncState(),
         )
     }
 
@@ -233,6 +248,55 @@ class HomeViewModel @Inject constructor(
         return hideIncome
     }
 
+    @Composable
+    private fun getCloudSyncState(): HomeCloudSyncState {
+        val session = syncSessionStore.sessionFlow.collectAsState(initial = null).value
+        val lastSynced = syncSessionStore.lastSyncedAtFlow.collectAsState(initial = null).value
+        val isSignedIn = session != null
+        val formattedTime = lastSynced?.let {
+            DateTimeFormatter.ofPattern("HH:mm dd/MM")
+                .withZone(ZoneId.systemDefault())
+                .format(it)
+        }
+        val statusText = when {
+            !isSignedIn -> "Cloud Sync: Offline"
+            isCloudSyncing -> "Đang đồng bộ Cloud..."
+            cloudSyncError != null -> "Lỗi sync: ${cloudSyncError}"
+            cloudSyncSummary != null -> cloudSyncSummary!!
+            formattedTime != null -> "Đã đồng bộ $formattedTime"
+            else -> "Cloud Sync sẵn sàng"
+        }
+        return HomeCloudSyncState(
+            isSignedIn = isSignedIn,
+            isSyncing = isCloudSyncing,
+            isError = cloudSyncError != null,
+            statusText = statusText,
+        )
+    }
+
+    private suspend fun onCloudSyncClick() {
+        if (isCloudSyncing) return
+        if (syncSessionStore.getSession() == null) {
+            nav.navigateTo(SettingsScreen)
+            return
+        }
+        isCloudSyncing = true
+        cloudSyncError = null
+        cloudSyncSummary = null
+        supabaseSyncEngine.syncNow().fold(
+            ifLeft = { err ->
+                cloudSyncError = err
+            },
+            ifRight = { report ->
+                cloudSyncError = null
+                cloudSyncSummary = "Đã đồng bộ (↑${report.pushedCount} ↓${report.pulledCount})"
+                dataObserver.post(DataWriteEvent.AllDataChange)
+                reload()
+            }
+        )
+        isCloudSyncing = false
+    }
+
     override fun onEvent(event: HomeEvent) {
         viewModelScope.launch {
             when (event) {
@@ -252,6 +316,7 @@ class HomeViewModel @Inject constructor(
                 HomeEvent.SwitchTheme -> switchTheme()
                 is HomeEvent.DismissCustomerJourneyCard -> dismissCustomerJourneyCard(event.card)
                 is HomeEvent.SetExpanded -> setExpanded(event.expanded)
+                HomeEvent.CloudSyncClick -> onCloudSyncClick()
             }
         }
     }

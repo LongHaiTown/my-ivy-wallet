@@ -15,7 +15,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -55,6 +59,7 @@ import com.ivy.wallet.ui.theme.Gradient
 import com.ivy.wallet.ui.theme.GradientGreen
 import com.ivy.wallet.ui.theme.Gray
 import com.ivy.wallet.ui.theme.Green
+import com.ivy.wallet.ui.theme.Red
 import com.ivy.wallet.ui.theme.White
 import com.ivy.wallet.ui.theme.components.BalanceRow
 import com.ivy.wallet.ui.theme.components.BalanceRowMini
@@ -77,6 +82,8 @@ internal fun HomeHeader(
     hideBalance: Boolean,
     onHiddenBalanceClick: () -> Unit,
     onSelectPreviousMonth: () -> Unit,
+    cloudSync: HomeCloudSyncState = HomeCloudSyncState(),
+    onCloudSyncClick: () -> Unit = {},
 ) {
     Column {
         val percentExpanded by animateFloatAsState(
@@ -104,7 +111,14 @@ internal fun HomeHeader(
             onSelectPreviousMonth = onSelectPreviousMonth,
         )
 
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(10.dp))
+
+        HomeCloudSyncBar(
+            cloudSync = cloudSync,
+            onCloudSyncClick = onCloudSyncClick,
+        )
+
+        Spacer(Modifier.height(12.dp))
 
         if (percentExpanded < 0.5f) {
             TransactionsDividerLine(
@@ -112,6 +126,79 @@ internal fun HomeHeader(
                 paddingHorizontal = 0.dp
             )
         }
+    }
+}
+
+@Composable
+private fun HomeCloudSyncBar(
+    cloudSync: HomeCloudSyncState,
+    onCloudSyncClick: () -> Unit,
+) {
+    val dotColor = when {
+        cloudSync.isError -> Red
+        cloudSync.isSignedIn -> Green
+        else -> Gray
+    }
+    val actionLabel = when {
+        cloudSync.isSyncing -> "Đang sync..."
+        !cloudSync.isSignedIn -> "Đăng nhập"
+        cloudSync.isError -> "Thử lại"
+        else -> "Sync"
+    }
+    val actionColor = when {
+        cloudSync.isError -> Red
+        cloudSync.isSignedIn -> UI.colors.primary
+        else -> UI.colors.pureInverse
+    }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 24.dp)
+            .clip(RoundedCornerShape(50))
+            .background(UI.colors.medium)
+            .clickable(enabled = !cloudSync.isSyncing) { onCloudSyncClick() }
+            .padding(horizontal = 14.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (cloudSync.isSyncing) {
+            CircularProgressIndicator(
+                modifier = Modifier.size(14.dp),
+                strokeWidth = 2.dp,
+                color = UI.colors.primary,
+            )
+        } else {
+            Box(
+                modifier = Modifier
+                    .size(8.dp)
+                    .clip(CircleShape)
+                    .background(dotColor)
+            )
+        }
+
+        Spacer(Modifier.width(8.dp))
+
+        Text(
+            modifier = Modifier.weight(1f),
+            text = cloudSync.statusText,
+            style = UI.typo.c.style(
+                fontWeight = FontWeight.Medium,
+                color = if (cloudSync.isError) Red else UI.colors.pureInverse,
+            ),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+
+        Spacer(Modifier.width(8.dp))
+
+        Text(
+            text = actionLabel,
+            style = UI.typo.c.style(
+                fontWeight = FontWeight.Bold,
+                color = actionColor,
+            ),
+            maxLines = 1,
+        )
     }
 }
 
