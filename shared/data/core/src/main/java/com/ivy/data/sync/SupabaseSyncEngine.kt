@@ -4,6 +4,8 @@ import arrow.core.Either
 import arrow.core.raise.either
 import com.ivy.base.model.TransactionType
 import com.ivy.base.threading.DispatchersProvider
+import com.ivy.data.DataObserver
+import com.ivy.data.DataWriteEvent
 import com.ivy.data.db.dao.sync.SyncDao
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -27,6 +29,7 @@ class SupabaseSyncEngine @Inject constructor(
     private val sessionStore: SyncSessionStore,
     private val syncDao: SyncDao,
     private val dispatchers: DispatchersProvider,
+    private val dataObserver: DataObserver,
 ) {
     private val syncMutex = Mutex()
 
@@ -59,6 +62,7 @@ class SupabaseSyncEngine @Inject constructor(
                     if (pullResult.hasCloudData) {
                         val completedAt = Instant.now()
                         sessionStore.saveLastSyncedAt(completedAt)
+                        dataObserver.post(DataWriteEvent.AllDataChange)
                         return@either SyncReport(
                             pushedCount = 0,
                             pulledCount = pullResult.savedCount,
@@ -81,6 +85,9 @@ class SupabaseSyncEngine @Inject constructor(
 
                 val completedAt = Instant.now()
                 sessionStore.saveLastSyncedAt(completedAt)
+                if (pulled > 0) {
+                    dataObserver.post(DataWriteEvent.AllDataChange)
+                }
                 SyncReport(
                     pushedCount = pushed,
                     pulledCount = pulled,
@@ -108,6 +115,9 @@ class SupabaseSyncEngine @Inject constructor(
 
                 val completedAt = Instant.now()
                 sessionStore.saveLastSyncedAt(completedAt)
+                if (pullResult.hasCloudData) {
+                    dataObserver.post(DataWriteEvent.AllDataChange)
+                }
                 SyncReport(
                     pushedCount = 0,
                     pulledCount = pullResult.savedCount,

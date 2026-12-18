@@ -2,6 +2,7 @@ package com.ivy.data.sync
 
 import arrow.core.Either
 import com.ivy.base.TestDispatchersProvider
+import com.ivy.data.DataObserver
 import com.ivy.data.db.dao.sync.SyncDao
 import com.ivy.data.db.entity.AccountEntity
 import io.kotest.matchers.booleans.shouldBeTrue
@@ -61,6 +62,7 @@ class SupabaseSyncEngineFirstSyncTest {
             sessionStore = sessionStore,
             syncDao = syncDao,
             dispatchers = TestDispatchersProvider,
+            dataObserver = DataObserver(),
         )
     }
 
