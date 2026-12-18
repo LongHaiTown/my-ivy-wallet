@@ -102,6 +102,25 @@ interface SyncDao {
     @Query("SELECT id FROM transactions")
     suspend fun findAllTransactionIds(): List<UUID>
 
+    // --- First-Sync fresh-device detection & onboarding placeholder cleanup ---
+    @Query("SELECT COUNT(*) FROM transactions WHERE deletedAt IS NULL")
+    suspend fun countActiveTransactions(): Int
+
+    @Query("SELECT COUNT(*) FROM loans WHERE deletedAt IS NULL")
+    suspend fun countActiveLoans(): Int
+
+    @Query("SELECT COUNT(*) FROM planned_payment_rules WHERE deletedAt IS NULL")
+    suspend fun countActivePlannedPaymentRules(): Int
+
+    @Query("SELECT COUNT(*) FROM budgets WHERE deletedAt IS NULL")
+    suspend fun countActiveBudgets(): Int
+
+    @Query("DELETE FROM accounts WHERE id IN (:ids)")
+    suspend fun hardDeleteAccountsByIds(ids: List<UUID>)
+
+    @Query("DELETE FROM categories WHERE id IN (:ids)")
+    suspend fun hardDeleteCategoriesByIds(ids: List<UUID>)
+
     // --- Batch Upserts for Pull / Cloud Restore ---
     @Upsert
     suspend fun upsertAccounts(items: List<AccountEntity>)

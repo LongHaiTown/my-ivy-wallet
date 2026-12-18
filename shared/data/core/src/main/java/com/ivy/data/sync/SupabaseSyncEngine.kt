@@ -26,11 +26,56 @@ class SupabaseSyncEngine @Inject constructor(
     private val syncDao: SyncDao,
     private val dispatchers: DispatchersProvider,
 ) {
+    private data class PullResult(
+        val savedCount: Int,
+        val remoteAccountIds: Set<UUID>,
+        val remoteCategoryIds: Set<UUID>,
+    ) {
+        val hasCloudData: Boolean
+            get() = savedCount > 0 || remoteAccountIds.isNotEmpty() || remoteCategoryIds.isNotEmpty()
+    }
+
     suspend fun syncNow(): Either<String, SyncReport> = withContext(dispatchers.io) {
         either {
             val session = authClient.getValidSession().bind()
             val lastSyncedAt = sessionStore.getLastSyncedAt()
             val syncStart = Instant.now()
+
+            // First Sync guard: on a freshly installed device with only onboarding seed
+            // accounts/categories (no transactions/loans/rules/budgets), pull from Cloud first.
+            // If Cloud already has data, remove the un-synced local onboarding placeholders
+            // instead of pushing them up as duplicates.
+            if (lastSyncedAt <= Instant.EPOCH && isFreshOnboardingDevice()) {
+                val localAccountIdsBeforePull = syncDao.findAllAccountIds().toSet()
+                val localCategoryIdsBeforePull = syncDao.findAllCategoryIds().toSet()
+
+                val pullResult = pullAllTables(
+                    accessToken = session.accessToken,
+                    since = null,
+                ).bind()
+
+                if (pullResult.hasCloudData) {
+                    val staleLocalAccounts = (localAccountIdsBeforePull - pullResult.remoteAccountIds).toList()
+                    val staleLocalCategories = (localCategoryIdsBeforePull - pullResult.remoteCategoryIds).toList()
+                    if (staleLocalAccounts.isNotEmpty()) {
+                        syncDao.hardDeleteAccountsByIds(staleLocalAccounts)
+                    }
+                    if (staleLocalCategories.isNotEmpty()) {
+                        syncDao.hardDeleteCategoriesByIds(staleLocalCategories)
+                    }
+                    Timber.i(
+                        "SupabaseSyncEngine: first sync pulled ${pullResult.savedCount} rows and " +
+                            "cleaned ${staleLocalAccounts.size} seed accounts, ${staleLocalCategories.size} seed categories"
+                    )
+                    val completedAt = Instant.now()
+                    sessionStore.saveLastSyncedAt(completedAt)
+                    return@either SyncReport(
+                        pushedCount = 0,
+                        pulledCount = pullResult.savedCount,
+                        syncedAt = completedAt,
+                    )
+                }
+            }
 
             val pushed = pushAllTables(
                 userId = session.userId,
@@ -42,7 +87,7 @@ class SupabaseSyncEngine @Inject constructor(
             val pulled = pullAllTables(
                 accessToken = session.accessToken,
                 since = lastSyncedAt.takeIf { it > Instant.EPOCH },
-            ).bind()
+            ).bind().savedCount
 
             val completedAt = Instant.now()
             sessionStore.saveLastSyncedAt(completedAt)
@@ -54,13 +99,19 @@ class SupabaseSyncEngine @Inject constructor(
         }
     }
 
+    private suspend fun isFreshOnboardingDevice(): Boolean =
+        syncDao.countActiveTransactions() == 0 &&
+            syncDao.countActiveLoans() == 0 &&
+            syncDao.countActivePlannedPaymentRules() == 0 &&
+            syncDao.countActiveBudgets() == 0
+
     suspend fun pullFullFromCloud(): Either<String, SyncReport> = withContext(dispatchers.io) {
         either {
             val session = authClient.getValidSession().bind()
             val pulled = pullAllTables(
                 accessToken = session.accessToken,
                 since = null,
-            ).bind()
+            ).bind().savedCount
 
             val completedAt = Instant.now()
             sessionStore.saveLastSyncedAt(completedAt)
@@ -276,12 +327,13 @@ class SupabaseSyncEngine @Inject constructor(
     private suspend fun pullAllTables(
         accessToken: String,
         since: Instant?,
-    ): Either<String, Int> = either {
+    ): Either<String, PullResult> = either {
         var total = 0
 
         // Tier 1
         val remoteAccounts = restClient.pullUpdated("accounts", since, AccountDto.serializer(), accessToken).bind()
-        val accountsToSave = remoteAccounts.map { it.toEntity() }.filter { remote ->
+        val remoteAccountEntities = remoteAccounts.map { it.toEntity() }
+        val accountsToSave = remoteAccountEntities.filter { remote ->
             val local = syncDao.findAccountById(remote.id)
             local == null || remote.updatedAt >= local.updatedAt
         }
@@ -291,7 +343,8 @@ class SupabaseSyncEngine @Inject constructor(
         }
 
         val remoteCategories = restClient.pullUpdated("categories", since, CategoryDto.serializer(), accessToken).bind()
-        val categoriesToSave = remoteCategories.map { it.toEntity() }.filter { remote ->
+        val remoteCategoryEntities = remoteCategories.map { it.toEntity() }
+        val categoriesToSave = remoteCategoryEntities.filter { remote ->
             val local = syncDao.findCategoryById(remote.id)
             local == null || remote.updatedAt >= local.updatedAt
         }
@@ -383,6 +436,10 @@ class SupabaseSyncEngine @Inject constructor(
             total += tagAssocToSave.size
         }
 
-        total
+        PullResult(
+            savedCount = total,
+            remoteAccountIds = remoteAccountEntities.map { it.id }.toSet(),
+            remoteCategoryIds = remoteCategoryEntities.map { it.id }.toSet(),
+        )
     }
 }
