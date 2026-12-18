@@ -31,31 +31,56 @@ export interface BudgetProgress {
   percent: number;
 }
 
+export function isValidAndroidTransaction(
+  tx: TransactionRow,
+  activeAccountIds: Set<string>
+): boolean {
+  if (tx.deleted_at !== null) return false;
+  if (!activeAccountIds.has(tx.account_id)) return false;
+  const amt = Number(tx.amount);
+  if (!Number.isFinite(amt) || amt <= 0) return false;
+  if (tx.type === "TRANSFER") {
+    if (
+      !tx.to_account_id ||
+      tx.to_account_id === tx.account_id ||
+      !activeAccountIds.has(tx.to_account_id)
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
+
 export function computeAccountBalances(
   accounts: AccountRow[],
   transactions: TransactionRow[]
 ): AccountWithBalance[] {
   const balances = new Map<string, number>();
+  const activeAccountIds = new Set<string>();
   for (const acc of accounts) {
     balances.set(acc.id, 0);
+    activeAccountIds.add(acc.id);
   }
 
   for (const tx of transactions) {
-    if (tx.deleted_at || !tx.date_time) continue;
+    if (!tx.date_time || !isValidAndroidTransaction(tx, activeAccountIds)) {
+      continue;
+    }
     const amt = Number(tx.amount) || 0;
     if (tx.type === "INCOME") {
       balances.set(tx.account_id, (balances.get(tx.account_id) ?? 0) + amt);
     } else if (tx.type === "EXPENSE") {
       balances.set(tx.account_id, (balances.get(tx.account_id) ?? 0) - amt);
-    } else if (tx.type === "TRANSFER") {
+    } else if (tx.type === "TRANSFER" && tx.to_account_id) {
+      const toAmt =
+        tx.to_amount !== null && Number(tx.to_amount) > 0
+          ? Number(tx.to_amount)
+          : amt;
       balances.set(tx.account_id, (balances.get(tx.account_id) ?? 0) - amt);
-      if (tx.to_account_id) {
-        const toAmt = tx.to_amount !== null ? Number(tx.to_amount) : amt;
-        balances.set(
-          tx.to_account_id,
-          (balances.get(tx.to_account_id) ?? 0) + toAmt
-        );
-      }
+      balances.set(
+        tx.to_account_id,
+        (balances.get(tx.to_account_id) ?? 0) + toAmt
+      );
     }
   }
 
