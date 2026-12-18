@@ -13,6 +13,14 @@ import kotlinx.collections.immutable.ImmutableList
 import java.math.BigDecimal
 
 @Immutable
+data class HomeCloudSyncState(
+    val isSignedIn: Boolean = false,
+    val isSyncing: Boolean = false,
+    val isError: Boolean = false,
+    val statusText: String = "Offline",
+)
+
+@Immutable
 data class HomeState(
     val theme: Theme,
     val name: String,
@@ -34,5 +42,6 @@ data class HomeState(
     val hideBalance: Boolean,
     val hideIncome: Boolean,
     val expanded: Boolean,
-    val shouldShowAccountSpecificColorInTransactions: Boolean
+    val shouldShowAccountSpecificColorInTransactions: Boolean,
+    val cloudSync: HomeCloudSyncState = HomeCloudSyncState(),
 )

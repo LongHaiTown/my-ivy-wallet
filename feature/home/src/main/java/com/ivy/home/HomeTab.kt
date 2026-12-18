@@ -154,7 +154,11 @@ fun BoxWithConstraintsScope.HomeUi(
             },
             onSelectPreviousMonth = {
                 onEvent(HomeEvent.SelectPreviousMonth)
-            }
+            },
+            cloudSync = uiState.cloudSync,
+            onCloudSyncClick = {
+                onEvent(HomeEvent.CloudSyncClick)
+            },
         )
 
         HomeLazyColumn(
