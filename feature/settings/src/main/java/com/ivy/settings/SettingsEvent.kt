@@ -19,4 +19,10 @@ sealed interface SettingsEvent {
     data object DeleteCloudUserData : SettingsEvent
     data object DeleteAllUserData : SettingsEvent
     data object SwitchLanguage : SettingsEvent
+
+    // M5: Supabase Cloud Sync
+    data class CloudSignIn(val email: String, val password: String) : SettingsEvent
+    data object CloudSignOut : SettingsEvent
+    data object CloudSyncNow : SettingsEvent
+    data object CloudPullFull : SettingsEvent
 }

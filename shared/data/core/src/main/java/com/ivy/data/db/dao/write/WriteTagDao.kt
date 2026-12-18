@@ -16,7 +16,7 @@ interface WriteTagDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun save(value: List<TagEntity>)
 
-    @Query("DELETE FROM tags WHERE id = :id")
+    @Query("UPDATE tags SET isDeleted = 1, deletedAt = CAST((julianday('now') - 2440587.5) * 86400000 AS INTEGER), updatedAt = CAST((julianday('now') - 2440587.5) * 86400000 AS INTEGER) WHERE id = :id")
     suspend fun deleteById(id: UUID)
 
     @Query("DELETE FROM tags")

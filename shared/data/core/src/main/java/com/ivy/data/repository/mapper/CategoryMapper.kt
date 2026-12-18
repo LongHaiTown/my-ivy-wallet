@@ -12,7 +12,7 @@ import javax.inject.Inject
 
 class CategoryMapper @Inject constructor() {
     fun CategoryEntity.toDomain(): Either<String, Category> = either {
-        ensure(!isDeleted) { "Category is deleted" }
+        ensure(!isDeleted && deletedAt == null) { "Category is deleted" }
 
         Category(
             id = com.ivy.data.model.CategoryId(id),

@@ -7,6 +7,7 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.mutableIntStateOf
@@ -15,7 +16,15 @@ import androidx.lifecycle.viewModelScope
 import com.ivy.base.legacy.SharedPrefs
 import com.ivy.base.legacy.Theme
 import com.ivy.base.legacy.refreshWidget
+import com.ivy.data.DataObserver
+import com.ivy.data.DataWriteEvent
 import com.ivy.data.backup.BackupDataUseCase
+import com.ivy.data.sync.SupabaseAuthClient
+import com.ivy.data.sync.SupabaseSyncEngine
+import com.ivy.data.sync.SupabaseSyncScheduler
+import com.ivy.data.sync.SyncSessionStore
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import com.ivy.data.db.dao.read.SettingsDao
 import com.ivy.data.db.dao.write.WriteSettingsDao
 import com.ivy.data.model.primitive.AssetCode
@@ -57,6 +66,11 @@ class SettingsViewModel @Inject constructor(
     private val updateSettingsAct: UpdateSettingsAct,
     private val settingsWriter: WriteSettingsDao,
     private val exportCsvUseCase: ExportCsvUseCase,
+    private val supabaseAuthClient: SupabaseAuthClient,
+    private val supabaseSyncEngine: SupabaseSyncEngine,
+    private val syncSessionStore: SyncSessionStore,
+    private val syncScheduler: SupabaseSyncScheduler,
+    private val dataObserver: DataObserver,
     @ApplicationContext private val context: Context
 ) : ComposeViewModel<SettingsState, SettingsEvent>() {
 
@@ -70,6 +84,9 @@ class SettingsViewModel @Inject constructor(
     private val treatTransfersAsIncomeExpense = mutableStateOf(false)
     private val startDateOfMonth = mutableIntStateOf(1)
     private val progressState = mutableStateOf(false)
+    private val isCloudSyncing = mutableStateOf(false)
+    private val cloudStatusMessage = mutableStateOf<String?>(null)
+    private val cloudIsError = mutableStateOf(false)
 
     @Composable
     override fun uiState(): SettingsState {
@@ -88,7 +105,8 @@ class SettingsViewModel @Inject constructor(
             startDateOfMonth = getStartDateOfMonth(),
             progressState = getProgressState(),
             hideIncome = getHideIncome(),
-            languageOptionVisible = isLanguageOptionVisible()
+            languageOptionVisible = isLanguageOptionVisible(),
+            cloudSync = getCloudSyncState()
         )
     }
 
@@ -233,6 +251,10 @@ class SettingsViewModel @Inject constructor(
             SettingsEvent.DeleteCloudUserData -> deleteCloudUserData()
             SettingsEvent.DeleteAllUserData -> deleteAllUserData()
             SettingsEvent.SwitchLanguage -> switchLanguage()
+            is SettingsEvent.CloudSignIn -> cloudSignIn(event.email, event.password)
+            SettingsEvent.CloudSignOut -> cloudSignOut()
+            SettingsEvent.CloudSyncNow -> cloudSyncNow()
+            SettingsEvent.CloudPullFull -> cloudPullFull()
         }
     }
 
@@ -393,6 +415,7 @@ class SettingsViewModel @Inject constructor(
 
     private fun logout() {
         viewModelScope.launch {
+            syncScheduler.cancelSync()
             logoutLogic.logout()
         }
     }
@@ -405,4 +428,98 @@ class SettingsViewModel @Inject constructor(
             context.applicationContext.startActivity(intent)
         }
     }
+
+    @Composable
+    private fun getCloudSyncState(): CloudSyncUiState {
+        val session = syncSessionStore.sessionFlow.collectAsState(initial = null).value
+        val lastSynced = syncSessionStore.lastSyncedAtFlow.collectAsState(initial = null).value
+        val formattedTime = lastSynced?.let {
+            DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm")
+                .withZone(ZoneId.systemDefault())
+                .format(it)
+        }
+        return CloudSyncUiState(
+            signedInEmail = session?.userEmail?.takeIf { it.isNotBlank() } ?: session?.userId,
+            lastSyncedAtText = formattedTime,
+            isSyncing = isCloudSyncing.value,
+            statusMessage = cloudStatusMessage.value,
+            isError = cloudIsError.value,
+        )
+    }
+
+    private fun cloudSignIn(email: String, password: String) {
+        viewModelScope.launch {
+            isCloudSyncing.value = true
+            cloudStatusMessage.value = null
+            cloudIsError.value = false
+            supabaseAuthClient.signIn(email, password).fold(
+                ifLeft = { err ->
+                    cloudIsError.value = true
+                    cloudStatusMessage.value = err
+                },
+                ifRight = { session ->
+                    syncScheduler.schedulePeriodicSync()
+                    cloudIsError.value = false
+                    cloudStatusMessage.value = "Đăng nhập thành công (${session.userEmail}). Đã bật đồng bộ định kỳ."
+                }
+            )
+            isCloudSyncing.value = false
+        }
+    }
+
+    private fun cloudSignOut() {
+        viewModelScope.launch {
+            isCloudSyncing.value = true
+            syncScheduler.cancelSync()
+            supabaseAuthClient.signOut()
+            cloudIsError.value = false
+            cloudStatusMessage.value = "Đã đăng xuất khỏi Supabase."
+            isCloudSyncing.value = false
+        }
+    }
+
+    private fun cloudSyncNow() {
+        viewModelScope.launch {
+            isCloudSyncing.value = true
+            cloudStatusMessage.value = "Đang đồng bộ 2 chiều..."
+            cloudIsError.value = false
+            supabaseSyncEngine.syncNow().fold(
+                ifLeft = { err ->
+                    cloudIsError.value = true
+                    cloudStatusMessage.value = err
+                },
+                ifRight = { report ->
+                    dataObserver.post(DataWriteEvent.AllDataChange)
+                    refreshWidget(WalletBalanceWidgetReceiver::class.java)
+                    cloudIsError.value = false
+                    cloudStatusMessage.value =
+                        "Đồng bộ thành công: đẩy ${report.pushedCount}, kéo ${report.pulledCount} bản ghi."
+                }
+            )
+            isCloudSyncing.value = false
+        }
+    }
+
+    private fun cloudPullFull() {
+        viewModelScope.launch {
+            isCloudSyncing.value = true
+            cloudStatusMessage.value = "Đang tải toàn bộ dữ liệu từ Supabase..."
+            cloudIsError.value = false
+            supabaseSyncEngine.pullFullFromCloud().fold(
+                ifLeft = { err ->
+                    cloudIsError.value = true
+                    cloudStatusMessage.value = err
+                },
+                ifRight = { report ->
+                    dataObserver.post(DataWriteEvent.AllDataChange)
+                    refreshWidget(WalletBalanceWidgetReceiver::class.java)
+                    cloudIsError.value = false
+                    cloudStatusMessage.value =
+                        "Đã khôi phục ${report.pulledCount} bản ghi từ Supabase về máy!"
+                }
+            )
+            isCloudSyncing.value = false
+        }
+    }
+
 }

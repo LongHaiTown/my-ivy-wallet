@@ -1,0 +1,96 @@
+@import "tailwindcss";
+
+/* ==========================================================================
+   Ivy Wallet Design System (Synced from Android shared/ui IvyColors.kt
+   & IvyMaterial3Theme.kt)
+   ========================================================================== */
+:root {
+  --ivy-white: #FAFAFC;
+  --ivy-extra-light-gray: #EBEBF0;
+  --ivy-light-gray: #CBCBD6;
+  --ivy-gray: #74747A;
+  --ivy-dark-gray: #303033;
+  --ivy-extra-dark-gray: #1C1C1F;
+  --ivy-black: #09090A;
+  --ivy-true-black: #000000;
+
+  --ivy-purple: #5C3DF5;
+  --ivy-purple-light: #9987F5;
+  --ivy-purple-dark: #36248F;
+
+  --ivy-green: #12B880;
+  --ivy-green-light: #5AE0B4;
+
+  --ivy-red: #F53D3D;
+  --ivy-red-light: #F56262;
+
+  --ivy-blue: #3193F5;
+  --ivy-orange: #F57A3D;
+  --ivy-yellow: #F5D018;
+  --ivy-pink: #F53D99;
+
+  /* Light theme semantic tokens (ivyLightColorScheme) */
+  --bg-app: #FAFAFC;
+  --bg-surface: #FFFFFF;
+  --bg-surface-variant: #EBEBF0;
+  --bg-input: #F4F4F8;
+  --border-subtle: #DCDCE4;
+  --border-strong: #CBCBD6;
+  --text-primary: #09090A;
+  --text-secondary: #303033;
+  --text-muted: #74747A;
+  --chart-grid: #E4E4EC;
+  --tooltip-bg: #FFFFFF;
+  --tooltip-border: #CBCBD6;
+}
+
+.dark {
+  /* Dark theme semantic tokens (ivyDarkColorScheme) */
+  --bg-app: #09090A;
+  --bg-surface: #141417;
+  --bg-surface-variant: #1C1C1F;
+  --bg-input: #0F0F12;
+  --border-subtle: #26262B;
+  --border-strong: #36363D;
+  --text-primary: #FAFAFC;
+  --text-secondary: #D4D4DC;
+  --text-muted: #8E8E98;
+  --chart-grid: #24242A;
+  --tooltip-bg: #1C1C1F;
+  --tooltip-border: #303033;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  background-color: var(--bg-app);
+  color: var(--text-primary);
+  font-family: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Custom sleek desktop scrollbars */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--ivy-gray);
+}

@@ -34,6 +34,67 @@ class FileSystem @Inject constructor(
         Either.Left(Failure.IO(e))
     }
 
+    fun writeToFileUtf8Bom(uri: Uri, content: String): Either<Failure, Unit> = try {
+        val contentResolver = appContext.contentResolver
+
+        contentResolver.openFileDescriptor(uri, "w")?.use {
+            FileOutputStream(it.fileDescriptor).use { fOut ->
+                fOut.write(byteArrayOf(0xEF.toByte(), 0xBB.toByte(), 0xBF.toByte()))
+                fOut.write(content.toByteArray(Charsets.UTF_8))
+            }
+        }
+        Either.Right(Unit)
+    } catch (e: FileNotFoundException) {
+        Either.Left(Failure.FileNotFound(e))
+    } catch (e: Exception) {
+        Either.Left(Failure.IO(e))
+    }
+
+    fun readAutoDetect(uri: Uri): Either<Failure, String> = try {
+        val contentResolver = appContext.contentResolver
+        var fileContent: String? = null
+
+        contentResolver.openFileDescriptor(uri, "r")?.use {
+            FileInputStream(it.fileDescriptor).use { fileInputStream ->
+                fileContent = decodeAutoDetect(fileInputStream.readBytes())
+            }
+        }
+
+        Either.Right(fileContent ?: "")
+    } catch (e: FileNotFoundException) {
+        Either.Left(Failure.FileNotFound(e))
+    } catch (e: Exception) {
+        Either.Left(Failure.IO(e))
+    }
+
+    companion object {
+        internal fun decodeAutoDetect(bytes: ByteArray): String {
+            if (bytes.isEmpty()) return ""
+            if (bytes.size >= 2 && bytes[0] == 0xFE.toByte() && bytes[1] == 0xFF.toByte()) {
+                return String(bytes, 2, bytes.size - 2, Charsets.UTF_16BE)
+            }
+            if (bytes.size >= 2 && bytes[0] == 0xFF.toByte() && bytes[1] == 0xFE.toByte()) {
+                return String(bytes, 2, bytes.size - 2, Charsets.UTF_16LE)
+            }
+            if (bytes.size >= 3 &&
+                bytes[0] == 0xEF.toByte() &&
+                bytes[1] == 0xBB.toByte() &&
+                bytes[2] == 0xBF.toByte()
+            ) {
+                return String(bytes, 3, bytes.size - 3, Charsets.UTF_8)
+            }
+            if (bytes.size >= 4 && bytes.size % 2 == 0) {
+                if (bytes[0] == 0.toByte() && bytes[1] != 0.toByte() && bytes[2] == 0.toByte()) {
+                    return String(bytes, Charsets.UTF_16BE)
+                }
+                if (bytes[0] != 0.toByte() && bytes[1] == 0.toByte() && bytes[3] == 0.toByte()) {
+                    return String(bytes, Charsets.UTF_16LE)
+                }
+            }
+            return String(bytes, Charsets.UTF_8)
+        }
+    }
+
     fun read(
         uri: Uri,
         charset: Charset = Charsets.UTF_8

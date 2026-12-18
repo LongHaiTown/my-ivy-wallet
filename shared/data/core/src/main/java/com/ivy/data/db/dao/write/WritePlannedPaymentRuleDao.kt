@@ -17,7 +17,7 @@ interface WritePlannedPaymentRuleDao {
     @Query("UPDATE planned_payment_rules SET isDeleted = 1, isSynced = 0 WHERE accountId = :accountId")
     suspend fun deletedByAccountId(accountId: UUID)
 
-    @Query("DELETE FROM planned_payment_rules WHERE id = :id")
+    @Query("UPDATE planned_payment_rules SET isDeleted = 1, deletedAt = CAST((julianday('now') - 2440587.5) * 86400000 AS INTEGER), updatedAt = CAST((julianday('now') - 2440587.5) * 86400000 AS INTEGER) WHERE id = :id")
     suspend fun deleteById(id: UUID)
 
     @Query("DELETE FROM planned_payment_rules")

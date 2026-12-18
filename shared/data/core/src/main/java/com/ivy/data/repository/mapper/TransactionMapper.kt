@@ -31,7 +31,7 @@ class TransactionMapper @Inject constructor(
     suspend fun TransactionEntity.toDomain(
         tags: List<TagId> = emptyList()
     ): Either<String, Transaction> = either {
-        ensure(!isDeleted) { "Transaction is deleted" }
+        ensure(!isDeleted && deletedAt == null) { "Transaction is deleted" }
 
         val metadata = TransactionMetadata(
             recurringRuleId = recurringRuleId,
@@ -163,7 +163,7 @@ class TransactionMapper @Inject constructor(
             loanRecordId = metadata.loanRecordId,
             isSynced = true,
             isDeleted = false,
-            id = id.value
+            id = id.value,
         )
     }
 }

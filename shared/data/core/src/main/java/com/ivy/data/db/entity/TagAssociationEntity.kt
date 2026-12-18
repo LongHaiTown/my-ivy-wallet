@@ -8,7 +8,9 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import java.time.Instant
 import java.util.UUID
+import androidx.room.ColumnInfo
 
+@Suppress("DataClassDefaultValues")
 @Keep
 @Serializable
 @Entity(tableName = "tags_association", primaryKeys = ["tagId", "associatedId"])
@@ -28,5 +30,13 @@ data class TagAssociationEntity(
 
     @Deprecated("Obsolete field used for cloud sync. Can't be deleted because of backwards compatibility")
     @SerialName("isDeleted")
-    val isDeleted: Boolean
+    val isDeleted: Boolean,
+
+    @ColumnInfo(defaultValue = "0")
+    @SerialName("updatedAt")
+    @Serializable(with = KSerializerInstant::class)
+    val updatedAt: Instant = Instant.EPOCH,
+    @SerialName("deletedAt")
+    @Serializable(with = KSerializerInstant::class)
+    val deletedAt: Instant? = null,
 )

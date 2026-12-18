@@ -45,7 +45,7 @@ class ExportCsvUseCase @Inject constructor(
         }
     ): Either<FileSystem.Failure, Unit> = withContext(dispatchers.io) {
         val csv = exportCsv(exportScope)
-        fileSystem.writeToFile(outputFile, csv)
+        fileSystem.writeToFileUtf8Bom(outputFile, csv)
     }
 
     suspend fun exportCsv(
