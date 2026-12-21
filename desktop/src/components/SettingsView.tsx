@@ -183,7 +183,7 @@ export function SettingsView({
   const [syncProgress, setSyncProgress] = useState<ImportProgress | null>(null);
 
   const [appInfo, setAppInfo] = useState<AppInfo>({
-    version: "0.1.0",
+    version: "0.2.0",
     os: "web",
     arch: "browser",
   });
