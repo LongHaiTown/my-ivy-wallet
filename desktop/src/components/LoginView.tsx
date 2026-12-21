@@ -13,6 +13,7 @@ import {
 import { toast } from "sonner";
 import { isSupabaseConfigured, supabase } from "@/lib/supabase";
 import { SUPPORTED_CURRENCIES } from "@/lib/settings";
+import { SUPPORTED_LANGUAGES, useI18n } from "@/lib/i18n";
 import { IvyIcon } from "@/components/IvyIcon";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -39,6 +40,7 @@ interface Props {
 }
 
 export function LoginView({ onContinueOffline }: Props) {
+  const { lang, setLanguage, t } = useI18n();
   const [displayName, setDisplayName] = useState("");
   const [defaultCurrency, setDefaultCurrency] = useState("VND");
   const [seedStarterData, setSeedStarterData] = useState(true);
@@ -66,7 +68,7 @@ export function LoginView({ onContinueOffline }: Props) {
       const msg =
         err instanceof Error
           ? err.message
-          : "Không thể khởi tạo dữ liệu Offline trên PC.";
+          : t("login.offlineInitError");
       setError(msg);
       toast.error(msg);
       setStartingOffline(null);
@@ -88,7 +90,7 @@ export function LoginView({ onContinueOffline }: Props) {
         toast.error(authError.message);
       }
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "Đăng nhập thất bại.";
+      const msg = err instanceof Error ? err.message : t("login.signInError");
       setError(msg);
       toast.error(msg);
     } finally {
@@ -102,6 +104,26 @@ export function LoginView({ onContinueOffline }: Props) {
     <div className="min-h-screen flex items-center justify-center p-6 bg-background text-foreground">
       <Card className="w-full max-w-lg rounded-3xl shadow-2xl animate-in fade-in-0 zoom-in-95 duration-200">
         <CardContent className="p-8 space-y-6">
+          {/* Quick Language Switcher */}
+          <div className="flex justify-end">
+            <div className="inline-flex rounded-xl border border-border bg-secondary/60 p-0.5">
+              {SUPPORTED_LANGUAGES.map((item) => (
+                <button
+                  key={item.code}
+                  type="button"
+                  onClick={() => setLanguage(item.code)}
+                  className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
+                    lang === item.code
+                      ? "bg-primary text-primary-foreground shadow-2xs"
+                      : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  {item.code.toUpperCase()}
+                </button>
+              ))}
+            </div>
+          </div>
+
           {/* Brand Header (matches Android OnboardingSplashLogin) */}
           <div className="flex flex-col items-center text-center">
             <div className="size-16 rounded-2xl flex items-center justify-center bg-gradient-to-br from-primary to-income text-primary-foreground shadow-lg mb-4">
@@ -109,7 +131,7 @@ export function LoginView({ onContinueOffline }: Props) {
             </div>
             <h1 className="text-2xl font-bold tracking-tight">My Ivy Wallet</h1>
             <p className="text-xs text-muted-foreground mt-1">
-              Trình quản lý tài chính cá nhân Offline-First • Tùy chọn đồng bộ Supabase
+              {t("login.tagline")}
             </p>
           </div>
 
@@ -121,30 +143,29 @@ export function LoginView({ onContinueOffline }: Props) {
               </div>
               <div>
                 <h2 className="text-sm font-bold text-foreground">
-                  Tài khoản Offline (Mặc định)
+                  {t("login.offlineTitle")}
                 </h2>
                 <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed">
-                  Dữ liệu của bạn được lưu cục bộ ngay trên PC (IndexedDB) — không bắt buộc đăng nhập hay kết nối mạng. Bạn có thể kết nối Supabase Sync bất kỳ lúc nào trong{" "}
-                  <strong className="text-foreground">Cài đặt</strong>.
+                  {t("login.offlineDesc")}
                 </p>
               </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-1">
-                <Label htmlFor="onboard-name">Tên hiển thị (tùy chọn)</Label>
+                <Label htmlFor="onboard-name">{t("login.displayName")}</Label>
                 <Input
                   id="onboard-name"
                   type="text"
                   disabled={busy}
                   value={displayName}
                   onChange={(e) => setDisplayName(e.target.value)}
-                  placeholder="Ví dụ: LongHaiTown"
+                  placeholder={t("login.displayNamePlaceholder")}
                 />
               </div>
 
               <div className="space-y-1">
-                <Label>Tiền tệ mặc định</Label>
+                <Label>{t("login.defaultCurrency")}</Label>
                 <Select
                   disabled={busy}
                   value={defaultCurrency}
@@ -172,9 +193,7 @@ export function LoginView({ onContinueOffline }: Props) {
                 onChange={(e) => setSeedStarterData(e.target.checked)}
                 className="size-4 accent-primary"
               />
-              <span>
-                Tạo sẵn tài khoản &amp; danh mục mẫu cơ bản (Tiền mặt, Ngân hàng, Ăn uống...)
-              </span>
+              <span>{t("login.seedStarter")}</span>
             </label>
 
             <div className="space-y-2.5 pt-1">
@@ -190,7 +209,7 @@ export function LoginView({ onContinueOffline }: Props) {
                 ) : (
                   <ArrowRight className="size-4" />
                 )}
-                Bắt đầu với Tài khoản Offline
+                {t("login.startOffline")}
               </Button>
 
               <Button
@@ -205,7 +224,7 @@ export function LoginView({ onContinueOffline }: Props) {
                 ) : (
                   <UploadCloud className="size-4" />
                 )}
-                Nhập file Backup (.zip, .json, .csv)
+                {t("login.importBackup")}
               </Button>
             </div>
           </div>
@@ -227,7 +246,7 @@ export function LoginView({ onContinueOffline }: Props) {
             >
               <span className="inline-flex items-center gap-2">
                 <Cloud className="size-4 text-income" />
-                Hoặc đăng nhập Supabase Cloud (Tùy chọn)
+                {t("login.orCloudLogin")}
               </span>
               {cloudExpanded ? (
                 <ChevronUp className="size-4" />
@@ -240,14 +259,12 @@ export function LoginView({ onContinueOffline }: Props) {
               <div className="space-y-3 animate-in fade-in-0 duration-150">
                 {!isSupabaseConfigured ? (
                   <div className="rounded-xl border border-border bg-secondary/40 px-3.5 py-3 text-xs text-muted-foreground">
-                    Chưa cấu hình <code>VITE_SUPABASE_URL</code> và{" "}
-                    <code>VITE_SUPABASE_PUBLISHABLE_KEY</code> trong file{" "}
-                    <code>desktop/.env</code>. Bạn vẫn sử dụng bình thường ở chế độ Offline.
+                    {t("login.supabaseNotConfigured")}
                   </div>
                 ) : (
                   <form onSubmit={handleCloudSubmit} className="space-y-3">
                     <div className="space-y-1">
-                      <Label htmlFor="login-email">Email tài khoản Supabase</Label>
+                      <Label htmlFor="login-email">{t("login.emailLabel")}</Label>
                       <div className="relative">
                         <Mail className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
                         <Input
@@ -263,7 +280,7 @@ export function LoginView({ onContinueOffline }: Props) {
                     </div>
 
                     <div className="space-y-1">
-                      <Label htmlFor="login-password">Mật khẩu</Label>
+                      <Label htmlFor="login-password">{t("login.passwordLabel")}</Label>
                       <div className="relative">
                         <Lock className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
                         <Input
@@ -288,7 +305,7 @@ export function LoginView({ onContinueOffline }: Props) {
                       {loadingCloud && (
                         <Loader2 className="size-3.5 animate-spin" />
                       )}
-                      Đăng nhập &amp; Đồng bộ Cloud
+                      {t("login.signInCloud")}
                     </Button>
                   </form>
                 )}

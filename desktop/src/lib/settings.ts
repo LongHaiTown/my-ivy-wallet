@@ -9,12 +9,14 @@ import {
   type ReactNode,
 } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { normalizeLanguage, type AppLanguage } from "@/lib/i18n/types";
 
 export type ThemeMode = "light" | "dark" | "auto";
 
 export interface DesktopSettings {
   displayName: string;
   defaultCurrency: string;
+  language: AppLanguage;
   theme: ThemeMode;
   startDayOfMonth: number;
   hideBalance: boolean;
@@ -47,6 +49,7 @@ export const SUPPORTED_CURRENCIES: CurrencyOption[] = [
 export const DEFAULT_SETTINGS: DesktopSettings = {
   displayName: "",
   defaultCurrency: "VND",
+  language: "vi",
   theme: "dark",
   startDayOfMonth: 1,
   hideBalance: false,
@@ -110,6 +113,7 @@ export function loadSettings(): DesktopSettings {
           ? parsed.displayName
           : DEFAULT_SETTINGS.displayName,
       defaultCurrency: normalizeCurrency(parsed.defaultCurrency),
+      language: normalizeLanguage(parsed.language),
       theme: normalizeTheme(parsed.theme),
       startDayOfMonth: clampStartDay(parsed.startDayOfMonth),
       hideBalance:
@@ -192,6 +196,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     document.documentElement.classList.toggle("dark", resolvedDark);
+    document.documentElement.lang = settings.language;
     saveSettings(settings);
   }, [settings, resolvedDark]);
 
@@ -213,6 +218,10 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
         patch.defaultCurrency !== undefined
           ? normalizeCurrency(patch.defaultCurrency)
           : prev.defaultCurrency,
+      language:
+        patch.language !== undefined
+          ? normalizeLanguage(patch.language)
+          : prev.language,
       theme:
         patch.theme !== undefined ? normalizeTheme(patch.theme) : prev.theme,
       startDayOfMonth:

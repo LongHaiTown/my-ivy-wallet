@@ -28,6 +28,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { IvyIcon } from "@/components/IvyIcon";
+import { useI18n, type TranslationKey } from "@/lib/i18n";
 import type { ThemeMode } from "@/lib/settings";
 import type { DataStorageMode } from "@/lib/queries";
 
@@ -37,32 +38,32 @@ const SIDEBAR_STORAGE_KEY = "ivy-desktop-sidebar-collapsed";
 
 const NAV_ITEMS: {
   id: NavTab;
-  label: string;
-  pageTitle: string;
+  labelKey: TranslationKey;
+  pageTitleKey: TranslationKey;
   icon: typeof LayoutDashboard;
 }[] = [
   {
     id: "overview",
-    label: "Tổng quan",
-    pageTitle: "Tổng quan tài chính",
+    labelKey: "nav.overview",
+    pageTitleKey: "nav.overviewTitle",
     icon: LayoutDashboard,
   },
   {
     id: "transactions",
-    label: "Giao dịch",
-    pageTitle: "Quản lý Giao dịch",
+    labelKey: "nav.transactions",
+    pageTitleKey: "nav.transactionsTitle",
     icon: ListOrdered,
   },
   {
     id: "manage",
-    label: "Quản lý",
-    pageTitle: "Tài khoản, Danh mục & Ngân sách",
+    labelKey: "nav.manage",
+    pageTitleKey: "nav.manageTitle",
     icon: SlidersHorizontal,
   },
   {
     id: "settings",
-    label: "Cài đặt",
-    pageTitle: "Cài đặt ứng dụng",
+    labelKey: "nav.settings",
+    pageTitleKey: "nav.settingsTitle",
     icon: Settings,
   },
 ];
@@ -105,6 +106,7 @@ export function AppShell({
   onSignOut,
   children,
 }: AppShellProps) {
+  const { t } = useI18n();
   const [collapsed, setCollapsed] = useState(() => {
     try {
       return window.localStorage.getItem(SIDEBAR_STORAGE_KEY) === "1";
@@ -126,15 +128,15 @@ export function AppShell({
 
   const themeTitle =
     theme === "light"
-      ? "Giao diện: Sáng (nhấn để chuyển Tối)"
+      ? t("shell.themeLight")
       : theme === "dark"
-        ? "Giao diện: Tối (nhấn để chuyển Theo hệ thống)"
-        : "Giao diện: Theo hệ thống (nhấn để chuyển Sáng)";
+        ? t("shell.themeDark")
+        : t("shell.themeAuto");
 
   const refreshTitle =
     storageMode === "cloud"
-      ? "Đồng bộ dữ liệu từ Supabase (Ctrl+R)"
-      : "Tải lại dữ liệu Offline (Ctrl+R)";
+      ? t("shell.refreshCloud")
+      : t("shell.refreshLocal");
 
   return (
     <TooltipProvider>
@@ -181,12 +183,14 @@ export function AppShell({
                     variant="ghost"
                     size="icon-sm"
                     onClick={() => setCollapsed(true)}
-                    aria-label="Thu gọn thanh bên"
+                    aria-label={t("shell.collapseSidebar")}
                   >
                     <PanelLeftClose className="size-4" />
                   </Button>
                 </TooltipTrigger>
-                <TooltipContent side="right">Thu gọn thanh bên</TooltipContent>
+                <TooltipContent side="right">
+                  {t("shell.collapseSidebar")}
+                </TooltipContent>
               </Tooltip>
             )}
           </div>
@@ -202,13 +206,13 @@ export function AppShell({
                     size="icon"
                     onClick={onQuickAdd}
                     className="w-full"
-                    aria-label="Thêm giao dịch mới (Phím N)"
+                    aria-label={t("shell.addTransactionTooltip")}
                   >
                     <Plus className="size-4" />
                   </Button>
                 </TooltipTrigger>
                 <TooltipContent side="right">
-                  Thêm giao dịch mới (Phím N)
+                  {t("shell.addTransactionTooltip")}
                 </TooltipContent>
               </Tooltip>
             ) : (
@@ -220,7 +224,7 @@ export function AppShell({
               >
                 <span className="inline-flex items-center gap-2">
                   <Plus className="size-4" />
-                  <span>Thêm giao dịch</span>
+                  <span>{t("shell.addTransaction")}</span>
                 </span>
                 <kbd className="rounded-md bg-black/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold">
                   N
@@ -231,7 +235,8 @@ export function AppShell({
 
           {/* Primary Navigation */}
           <nav className="flex-1 space-y-1 px-2.5 py-1 overflow-y-auto">
-            {NAV_ITEMS.map(({ id, label, icon: Icon }) => {
+            {NAV_ITEMS.map(({ id, labelKey, icon: Icon }) => {
+              const label = t(labelKey);
               const active = activeTab === id;
               const navButton = (
                 <button
@@ -284,19 +289,21 @@ export function AppShell({
                         {displayName?.trim() ||
                           (storageMode === "cloud"
                             ? userEmail
-                            : "Offline (Cục bộ)")}
+                            : t("shell.offlineLocal"))}
                       </span>
                     </div>
                     <p className="mt-0.5 truncate text-[11px] text-muted-foreground">
                       {storageMode === "cloud"
-                        ? "Supabase Cloud Sync"
-                        : "Lưu cục bộ IndexedDB"}
+                        ? t("shell.cloudSyncLabel")
+                        : t("shell.localIndexedDb")}
                     </p>
                   </div>
                   <Badge
                     variant={storageMode === "cloud" ? "income" : "default"}
                   >
-                    {storageMode === "cloud" ? "Cloud" : "Local"}
+                    {storageMode === "cloud"
+                      ? t("shell.badgeCloud")
+                      : t("shell.badgeLocal")}
                   </Badge>
                 </button>
 
@@ -309,7 +316,7 @@ export function AppShell({
                     className="w-full justify-center text-muted-foreground hover:border-destructive/50 hover:text-destructive"
                   >
                     <LogOut className="size-3.5" />
-                    <span>Đăng xuất</span>
+                    <span>{t("shell.signOut")}</span>
                   </Button>
                 ) : (
                   <Button
@@ -320,7 +327,7 @@ export function AppShell({
                     className="w-full justify-center border-primary/30 text-primary hover:bg-primary/10 hover:text-primary"
                   >
                     <Cloud className="size-3.5" />
-                    <span>Kết nối Cloud</span>
+                    <span>{t("shell.connectCloud")}</span>
                   </Button>
                 )}
               </>
@@ -335,8 +342,8 @@ export function AppShell({
                       onClick={() => onTabChange("settings")}
                       aria-label={
                         storageMode === "cloud"
-                          ? "Supabase Cloud Sync"
-                          : "Offline (Cục bộ)"
+                          ? t("shell.cloudSyncLabel")
+                          : t("shell.offlineLocal")
                       }
                     >
                       {storageMode === "cloud" ? (
@@ -349,7 +356,7 @@ export function AppShell({
                   <TooltipContent side="right">
                     {storageMode === "cloud"
                       ? `Cloud: ${displayName?.trim() || userEmail}`
-                      : "Chế độ Offline — Mở Cài đặt"}
+                      : t("shell.offlineSettingsTooltip")}
                   </TooltipContent>
                 </Tooltip>
 
@@ -362,13 +369,13 @@ export function AppShell({
                         size="icon-sm"
                         onClick={onSignOut}
                         className="hover:text-destructive"
-                        aria-label="Đăng xuất"
+                        aria-label={t("shell.signOut")}
                       >
                         <LogOut className="size-4" />
                       </Button>
                     </TooltipTrigger>
                     <TooltipContent side="right">
-                      Đăng xuất khỏi Supabase
+                      {t("shell.signOutTooltip")}
                     </TooltipContent>
                   </Tooltip>
                 )}
@@ -382,12 +389,14 @@ export function AppShell({
                       variant="ghost"
                       size="icon-sm"
                       onClick={() => setCollapsed(false)}
-                      aria-label="Mở rộng thanh bên"
+                      aria-label={t("shell.expandSidebar")}
                     >
                       <PanelLeftOpen className="size-4" />
                     </Button>
                   </TooltipTrigger>
-                  <TooltipContent side="right">Mở rộng thanh bên</TooltipContent>
+                  <TooltipContent side="right">
+                    {t("shell.expandSidebar")}
+                  </TooltipContent>
                 </Tooltip>
               </div>
             )}
@@ -400,7 +409,7 @@ export function AppShell({
           <header className="flex h-14 shrink-0 items-center justify-between gap-4 border-b border-border bg-card/90 px-6 backdrop-blur-sm">
             <div className="min-w-0">
               <h1 className="truncate text-sm font-bold tracking-tight text-foreground">
-                {currentNav.pageTitle}
+                {t(currentNav.pageTitleKey)}
               </h1>
               {subtitle && (
                 <p className="truncate text-[11px] text-muted-foreground">
@@ -436,7 +445,7 @@ export function AppShell({
                     size="icon-sm"
                     onClick={onToggleHideBalance}
                     aria-label={
-                      hideBalance ? "Hiện số dư (Ctrl+H)" : "Ẩn số dư (Ctrl+H)"
+                      hideBalance ? t("shell.showBalance") : t("shell.hideBalance")
                     }
                     className={cn(
                       hideBalance &&
@@ -451,7 +460,7 @@ export function AppShell({
                   </Button>
                 </TooltipTrigger>
                 <TooltipContent>
-                  {hideBalance ? "Hiện số dư (Ctrl+H)" : "Ẩn số dư (Ctrl+H)"}
+                  {hideBalance ? t("shell.showBalance") : t("shell.hideBalance")}
                 </TooltipContent>
               </Tooltip>
 

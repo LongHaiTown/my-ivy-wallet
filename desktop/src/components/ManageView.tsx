@@ -22,6 +22,7 @@ import {
   parseRawAmount,
 } from "@/lib/format";
 import { useSettings } from "@/lib/settings";
+import { useI18n } from "@/lib/i18n";
 import {
   saveAccount,
   softDeleteAccount,
@@ -94,6 +95,7 @@ export function ManageView({
   const {
     settings: { defaultCurrency, hideBalance },
   } = useSettings();
+  const { lang, locale, t } = useI18n();
   const [tab, setTab] = useState<TabKey>("accounts");
   const [busy, setBusy] = useState(false);
   const [exporting, setExporting] = useState<"csv" | "json" | null>(null);
@@ -133,10 +135,14 @@ export function ManageView({
           ? await exportTransactionsCsv()
           : await exportBackupJson();
       if (res.saved) {
-        toast.success(`Đã xuất file thành công${res.path ? `: ${res.path}` : "."}`);
+        toast.success(
+          t("manage.exportSuccess", {
+            path: res.path ? `: ${res.path}` : ".",
+          })
+        );
       }
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Xuất file thất bại.");
+      toast.error(err instanceof Error ? err.message : t("manage.exportError"));
     } finally {
       setExporting(null);
     }
@@ -176,12 +182,12 @@ export function ManageView({
         orderNum: accounts.length,
       });
       if (!res.ok) {
-        toast.error(res.error ?? "Lỗi lưu tài khoản.");
+        toast.error(res.error ?? t("manage.accountSaveError"));
         return;
       }
       await onChanged();
       toast.success(
-        editingAccId ? "Đã cập nhật tài khoản." : "Đã thêm tài khoản mới."
+        editingAccId ? t("manage.accountSaved") : t("manage.accountCreated")
       );
       setAccModalOpen(false);
     } finally {
@@ -217,12 +223,12 @@ export function ManageView({
         orderNum: categories.length + 1,
       });
       if (!res.ok) {
-        toast.error(res.error ?? "Lỗi lưu danh mục.");
+        toast.error(res.error ?? t("manage.categorySaveError"));
         return;
       }
       await onChanged();
       toast.success(
-        editingCatId ? "Đã cập nhật danh mục." : "Đã thêm danh mục mới."
+        editingCatId ? t("manage.categorySaved") : t("manage.categoryCreated")
       );
       setCatModalOpen(false);
     } finally {
@@ -261,12 +267,12 @@ export function ManageView({
         orderId: budgetsProgress.length,
       });
       if (!res.ok) {
-        toast.error(res.error ?? "Lỗi lưu ngân sách.");
+        toast.error(res.error ?? t("manage.budgetSaveError"));
         return;
       }
       await onChanged();
       toast.success(
-        editingBudId ? "Đã cập nhật ngân sách." : "Đã thêm ngân sách mới."
+        editingBudId ? t("manage.budgetSaved") : t("manage.budgetCreated")
       );
       setBudModalOpen(false);
     } finally {
@@ -286,11 +292,11 @@ export function ManageView({
             : await softDeleteBudget(pendingDelete.id);
 
       if (!res.ok) {
-        toast.error(res.error ?? "Không thể xóa mục này.");
+        toast.error(res.error ?? t("manage.deleteError"));
         return;
       }
       await onChanged();
-      toast.success(`Đã xóa mềm "${pendingDelete.name}".`);
+      toast.success(t("manage.deletedToast", { name: pendingDelete.name }));
       setPendingDelete(null);
     } finally {
       setBusy(false);
@@ -311,12 +317,9 @@ export function ManageView({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h2 className="text-lg font-bold tracking-tight text-foreground">
-            Quản lý Tài khoản, Danh mục &amp; Ngân sách
+            {t("manage.header")}
           </h2>
-          <p className="text-xs text-muted-foreground">
-            Đồng bộ màu ARGB + bộ 80 icon Android <code>shared/ui</code>, cập nhật{" "}
-            <code>updated_at</code> và xóa mềm <code>deleted_at</code>
-          </p>
+          <p className="text-xs text-muted-foreground">{t("manage.subtitle")}</p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -332,7 +335,7 @@ export function ManageView({
             ) : (
               <Download className="size-3.5 text-income" />
             )}
-            Xuất CSV (Excel)
+            {t("manage.exportCsv")}
           </Button>
           <Button
             type="button"
@@ -346,7 +349,7 @@ export function ManageView({
             ) : (
               <Download className="size-3.5 text-primary" />
             )}
-            Xuất Backup JSON
+            {t("manage.exportJson")}
           </Button>
           {onOpenSettings && (
             <Button
@@ -356,7 +359,7 @@ export function ManageView({
               onClick={onOpenSettings}
             >
               <Settings className="size-3.5 text-primary" />
-              Cài đặt &amp; Nhập dữ liệu
+              {t("manage.openSettings")}
             </Button>
           )}
         </div>
@@ -372,15 +375,15 @@ export function ManageView({
           <TabsList>
             <TabsTrigger value="accounts">
               <Wallet className="size-3.5" />
-              Tài khoản ({accounts.length})
+              {t("manage.tabAccounts", { count: accounts.length })}
             </TabsTrigger>
             <TabsTrigger value="categories">
               <Tags className="size-3.5" />
-              Danh mục ({categories.length})
+              {t("manage.tabCategories", { count: categories.length })}
             </TabsTrigger>
             <TabsTrigger value="budgets">
               <Target className="size-3.5" />
-              Ngân sách ({budgetsProgress.length})
+              {t("manage.tabBudgets", { count: budgetsProgress.length })}
             </TabsTrigger>
           </TabsList>
 
@@ -396,10 +399,10 @@ export function ManageView({
           >
             <Plus className="size-3.5" />
             {tab === "accounts"
-              ? "Thêm tài khoản"
+              ? t("manage.addAccount")
               : tab === "categories"
-                ? "Thêm danh mục"
-                : "Thêm ngân sách"}
+                ? t("manage.addCategory")
+                : t("manage.addBudget")}
           </Button>
         </div>
 
@@ -408,8 +411,8 @@ export function ManageView({
           {accounts.length === 0 ? (
             <EmptyState
               icon={Wallet}
-              title="Chưa có tài khoản nào"
-              description="Tạo tài khoản tiền mặt, ngân hàng hoặc ví tiết kiệm để bắt đầu quản lý số dư."
+              title={t("manage.noAccountsTitle")}
+              description={t("manage.noAccountsDesc")}
               action={
                 <Button
                   type="button"
@@ -418,7 +421,7 @@ export function ManageView({
                   onClick={openNewAccount}
                 >
                   <Plus className="size-3.5" />
-                  Thêm tài khoản đầu tiên
+                  {t("manage.addFirstAccount")}
                 </Button>
               }
             />
@@ -442,8 +445,8 @@ export function ManageView({
                           <div className="text-[11px] text-muted-foreground">
                             {acc.currency ?? defaultCurrency} •{" "}
                             {acc.include_in_balance
-                              ? "Tính vào số dư"
-                              : "Ví tiết kiệm (Saving)"}
+                              ? t("manage.includedInBalance")
+                              : t("manage.savingWallet")}
                           </div>
                         </div>
                       </div>
@@ -453,7 +456,7 @@ export function ManageView({
                           variant="ghost"
                           size="icon-sm"
                           onClick={() => openEditAccount(acc)}
-                          aria-label={`Sửa ${acc.name}`}
+                          aria-label={`${t("common.edit")} ${acc.name}`}
                         >
                           <Pencil className="size-3.5" />
                         </Button>
@@ -470,7 +473,7 @@ export function ManageView({
                             })
                           }
                           className="hover:bg-destructive/15 hover:text-destructive"
-                          aria-label={`Xóa ${acc.name}`}
+                          aria-label={`${t("common.delete")} ${acc.name}`}
                         >
                           <Trash2 className="size-3.5" />
                         </Button>
@@ -480,7 +483,8 @@ export function ManageView({
                       {formatDisplayAmount(
                         acc.balance,
                         acc.currency || defaultCurrency,
-                        hideBalance
+                        hideBalance,
+                        lang
                       )}
                     </div>
                   </CardContent>
@@ -495,8 +499,8 @@ export function ManageView({
           {categories.length === 0 ? (
             <EmptyState
               icon={Tags}
-              title="Chưa có danh mục nào"
-              description="Tạo danh mục để phân loại các khoản thu chi và xem biểu đồ cơ cấu chi tiêu."
+              title={t("manage.noCategoriesTitle")}
+              description={t("manage.noCategoriesDesc")}
               action={
                 <Button
                   type="button"
@@ -505,7 +509,7 @@ export function ManageView({
                   onClick={openNewCategory}
                 >
                   <Plus className="size-3.5" />
-                  Thêm danh mục đầu tiên
+                  {t("manage.addFirstCategory")}
                 </Button>
               }
             />
@@ -526,8 +530,11 @@ export function ManageView({
                           {cat.name}
                         </div>
                         <div className="text-[11px] text-muted-foreground font-mono tabular-nums">
-                          {(categoryUsage[cat.id] ?? 0).toLocaleString("vi-VN")}{" "}
-                          <span className="font-sans">giao dịch</span>
+                          {t("common.transactionsCount", {
+                            count: (categoryUsage[cat.id] ?? 0).toLocaleString(
+                              locale
+                            ),
+                          })}
                         </div>
                       </div>
                     </div>
@@ -537,7 +544,7 @@ export function ManageView({
                         variant="ghost"
                         size="icon-sm"
                         onClick={() => openEditCategory(cat)}
-                        aria-label={`Sửa ${cat.name}`}
+                        aria-label={`${t("common.edit")} ${cat.name}`}
                       >
                         <Pencil className="size-3.5" />
                       </Button>
@@ -554,7 +561,7 @@ export function ManageView({
                           })
                         }
                         className="hover:bg-destructive/15 hover:text-destructive"
-                        aria-label={`Xóa ${cat.name}`}
+                        aria-label={`${t("common.delete")} ${cat.name}`}
                       >
                         <Trash2 className="size-3.5" />
                       </Button>
@@ -571,8 +578,8 @@ export function ManageView({
           {budgetsProgress.length === 0 ? (
             <EmptyState
               icon={Target}
-              title="Chưa có ngân sách nào"
-              description="Thiết lập ngân sách theo tháng cho từng nhóm danh mục để kiểm soát chi tiêu."
+              title={t("manage.noBudgetsTitle")}
+              description={t("manage.noBudgetsDesc")}
               action={
                 <Button
                   type="button"
@@ -581,7 +588,7 @@ export function ManageView({
                   onClick={openNewBudget}
                 >
                   <Plus className="size-3.5" />
-                  Thêm ngân sách đầu tiên
+                  {t("manage.addFirstBudget")}
                 </Button>
               }
             />
@@ -608,7 +615,7 @@ export function ManageView({
                             variant="ghost"
                             size="icon-sm"
                             onClick={() => openEditBudget(bp)}
-                            aria-label={`Sửa ${budget.name}`}
+                            aria-label={`${t("common.edit")} ${budget.name}`}
                           >
                             <Pencil className="size-3.5" />
                           </Button>
@@ -625,7 +632,7 @@ export function ManageView({
                               })
                             }
                             className="hover:bg-destructive/15 hover:text-destructive"
-                            aria-label={`Xóa ${budget.name}`}
+                            aria-label={`${t("common.delete")} ${budget.name}`}
                           >
                             <Trash2 className="size-3.5" />
                           </Button>
@@ -635,12 +642,13 @@ export function ManageView({
                       <div className="space-y-1.5">
                         <div className="flex justify-between text-xs font-mono tabular-nums">
                           <span className="text-muted-foreground font-sans">
-                            Đã chi:{" "}
+                            {t("overview.spent")}{" "}
                             <strong className="font-mono text-foreground">
                               {formatDisplayAmount(
                                 spent,
                                 defaultCurrency,
-                                hideBalance
+                                hideBalance,
+                                lang
                               )}
                             </strong>
                           </span>
@@ -654,7 +662,8 @@ export function ManageView({
                             {formatDisplayAmount(
                               Number(budget.amount),
                               defaultCurrency,
-                              hideBalance
+                              hideBalance,
+                              lang
                             )}
                           </span>
                         </div>
@@ -672,7 +681,7 @@ export function ManageView({
                       <div className="flex flex-wrap gap-1.5 pt-1">
                         {(budget.category_ids ?? []).length === 0 ? (
                           <span className="text-[11px] text-muted-foreground">
-                            Áp dụng cho tất cả danh mục
+                            {t("manage.allCategoriesScope")}
                           </span>
                         ) : (
                           (budget.category_ids ?? []).map((cid) => {
@@ -711,14 +720,16 @@ export function ManageView({
                 fallback="account"
               />
               <DialogTitle>
-                {editingAccId ? "Sửa tài khoản" : "Thêm tài khoản mới"}
+                {editingAccId
+                  ? t("manage.editAccountTitle")
+                  : t("manage.newAccountTitle")}
               </DialogTitle>
             </div>
           </DialogHeader>
 
           <form onSubmit={submitAccount} className="space-y-4">
             <div className="space-y-1.5">
-              <Label htmlFor="acc-name">Tên tài khoản *</Label>
+              <Label htmlFor="acc-name">{t("manage.accountNameLabel")}</Label>
               <Input
                 id="acc-name"
                 type="text"
@@ -730,7 +741,7 @@ export function ManageView({
 
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
-                <Label htmlFor="acc-currency">Tiền tệ</Label>
+                <Label htmlFor="acc-currency">{t("manage.currencyLabel")}</Label>
                 <Input
                   id="acc-currency"
                   type="text"
@@ -740,7 +751,7 @@ export function ManageView({
                 />
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="acc-color">Màu tùy chọn</Label>
+                <Label htmlFor="acc-color">{t("manage.customColorLabel")}</Label>
                 <input
                   id="acc-color"
                   type="color"
@@ -771,7 +782,7 @@ export function ManageView({
 
             {/* Android Icon Picker */}
             <div className="space-y-1.5">
-              <Label>Biểu tượng Ivy Android ({accIcon})</Label>
+              <Label>{t("manage.iconPickerLabel", { icon: accIcon })}</Label>
               <div className="grid grid-cols-8 gap-1.5 max-h-36 overflow-y-auto rounded-xl border border-border bg-[var(--bg-input)] p-2">
                 {IVY_ICON_NAMES.map((iconName) => (
                   <button
@@ -799,9 +810,7 @@ export function ManageView({
                 onChange={(e) => setAccInclude(e.target.checked)}
                 className="size-4 accent-primary"
               />
-              <span>
-                Tính vào Số dư khả dụng (bỏ chọn nếu là ví Tiết kiệm / Saving)
-              </span>
+              <span>{t("manage.includeInBalanceCheckbox")}</span>
             </label>
 
             <DialogFooter className="pt-2">
@@ -812,11 +821,11 @@ export function ManageView({
                 disabled={busy}
                 onClick={() => setAccModalOpen(false)}
               >
-                Hủy
+                {t("common.cancel")}
               </Button>
               <Button type="submit" variant="income" size="sm" disabled={busy}>
                 {busy && <Loader2 className="size-3.5 animate-spin" />}
-                Lưu
+                {t("common.save")}
               </Button>
             </DialogFooter>
           </form>
@@ -840,14 +849,16 @@ export function ManageView({
                 fallback="category"
               />
               <DialogTitle>
-                {editingCatId ? "Sửa danh mục" : "Thêm danh mục mới"}
+                {editingCatId
+                  ? t("manage.editCategoryTitle")
+                  : t("manage.newCategoryTitle")}
               </DialogTitle>
             </div>
           </DialogHeader>
 
           <form onSubmit={submitCategory} className="space-y-4">
             <div className="space-y-1.5">
-              <Label htmlFor="cat-name">Tên danh mục *</Label>
+              <Label htmlFor="cat-name">{t("manage.categoryNameLabel")}</Label>
               <Input
                 id="cat-name"
                 type="text"
@@ -858,7 +869,7 @@ export function ManageView({
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="cat-color">Màu hiển thị</Label>
+              <Label htmlFor="cat-color">{t("manage.displayColorLabel")}</Label>
               <div className="flex items-center gap-3">
                 <input
                   id="cat-color"
@@ -888,7 +899,7 @@ export function ManageView({
 
             {/* Android Icon Picker */}
             <div className="space-y-1.5">
-              <Label>Biểu tượng Ivy Android ({catIcon})</Label>
+              <Label>{t("manage.iconPickerLabel", { icon: catIcon })}</Label>
               <div className="grid grid-cols-8 gap-1.5 max-h-40 overflow-y-auto rounded-xl border border-border bg-[var(--bg-input)] p-2">
                 {IVY_ICON_NAMES.map((iconName) => (
                   <button
@@ -917,11 +928,11 @@ export function ManageView({
                 disabled={busy}
                 onClick={() => setCatModalOpen(false)}
               >
-                Hủy
+                {t("common.cancel")}
               </Button>
               <Button type="submit" variant="income" size="sm" disabled={busy}>
                 {busy && <Loader2 className="size-3.5 animate-spin" />}
-                Lưu
+                {t("common.save")}
               </Button>
             </DialogFooter>
           </form>
@@ -938,25 +949,29 @@ export function ManageView({
         <DialogContent className="max-w-lg max-h-[85vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>
-              {editingBudId ? "Sửa ngân sách" : "Thêm ngân sách mới"}
+              {editingBudId
+                ? t("manage.editBudgetTitle")
+                : t("manage.newBudgetTitle")}
             </DialogTitle>
           </DialogHeader>
 
           <form onSubmit={submitBudget} className="space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-1.5">
-                <Label htmlFor="bud-name">Tên ngân sách *</Label>
+                <Label htmlFor="bud-name">{t("manage.budgetNameLabel")}</Label>
                 <Input
                   id="bud-name"
                   type="text"
                   required
                   value={budName}
                   onChange={(e) => setBudName(e.target.value)}
-                  placeholder="Ví dụ: NEC, Ăn uống..."
+                  placeholder={t("manage.budgetNamePlaceholder")}
                 />
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="bud-amount">Hạn mức / tháng (VND) *</Label>
+                <Label htmlFor="bud-amount">
+                  {t("manage.budgetAmountLabel", { currency: defaultCurrency })}
+                </Label>
                 <AmountInput
                   id="bud-amount"
                   required
@@ -968,7 +983,7 @@ export function ManageView({
             </div>
 
             <div className="space-y-1.5">
-              <Label>Danh mục áp dụng (để trống = tất cả)</Label>
+              <Label>{t("manage.budgetCategoriesLabel")}</Label>
               <div className="flex flex-wrap gap-1.5">
                 {categories.map((c) => {
                   const active = budCatIds.includes(c.id);
@@ -994,7 +1009,7 @@ export function ManageView({
             </div>
 
             <div className="space-y-1.5">
-              <Label>Tài khoản áp dụng (để trống = tất cả)</Label>
+              <Label>{t("manage.budgetAccountsLabel")}</Label>
               <div className="flex flex-wrap gap-1.5">
                 {accounts.map((a) => {
                   const active = budAccIds.includes(a.id);
@@ -1027,11 +1042,11 @@ export function ManageView({
                 disabled={busy}
                 onClick={() => setBudModalOpen(false)}
               >
-                Hủy
+                {t("common.cancel")}
               </Button>
               <Button type="submit" variant="income" size="sm" disabled={busy}>
                 {busy && <Loader2 className="size-3.5 animate-spin" />}
-                Lưu
+                {t("common.save")}
               </Button>
             </DialogFooter>
           </form>
@@ -1048,22 +1063,27 @@ export function ManageView({
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>
-              Xóa mềm{" "}
-              {pendingDelete?.kind === "account"
-                ? "tài khoản"
-                : pendingDelete?.kind === "category"
-                  ? "danh mục"
-                  : "ngân sách"}{" "}
-              "{pendingDelete?.name}"?
+              {pendingDelete &&
+                t("manage.deleteTitle", {
+                  kind:
+                    pendingDelete.kind === "account"
+                      ? t("manage.kindAccount")
+                      : pendingDelete.kind === "category"
+                        ? t("manage.kindCategory")
+                        : t("manage.kindBudget"),
+                  name: pendingDelete.name,
+                })}
             </AlertDialogTitle>
             <AlertDialogDescription>
               {pendingDelete?.kind === "account"
-                ? "Dữ liệu lịch sử giao dịch vẫn được giữ lại. Tài khoản sẽ được đánh dấu xóa mềm (deleted_at) để đồng bộ sạch với các thiết bị khác."
-                : "Mục này sẽ được đánh dấu xóa mềm (deleted_at) để đồng bộ sạch với Android và các thiết bị khác."}
+                ? t("manage.deleteAccountDesc")
+                : t("manage.deleteOtherDesc")}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={busy}>Hủy</AlertDialogCancel>
+            <AlertDialogCancel disabled={busy}>
+              {t("common.cancel")}
+            </AlertDialogCancel>
             <AlertDialogAction
               disabled={busy}
               onClick={(e) => {
@@ -1072,7 +1092,7 @@ export function ManageView({
               }}
             >
               {busy && <Loader2 className="size-3.5 animate-spin" />}
-              Xác nhận xóa mềm
+              {t("common.confirmSoftDelete")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

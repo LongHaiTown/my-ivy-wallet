@@ -1,4 +1,5 @@
 import type { Tables } from "@/types/database.types";
+import type { AppLanguage } from "@/lib/i18n/types";
 
 export type AccountRow = Tables<"accounts">;
 export type CategoryRow = Tables<"categories">;
@@ -94,6 +95,7 @@ export function computeAccountBalances(
 export interface FinancialPeriodOptions {
   startDayOfMonth?: number;
   treatTransfersAsIncomeExpense?: boolean;
+  lang?: AppLanguage;
 }
 
 export function getMonthKey(date: Date): string {
@@ -112,15 +114,36 @@ export function getFinancialPeriodKey(
   return getMonthKey(new Date(date.getFullYear(), date.getMonth() - 1, 1));
 }
 
+const EN_MONTH_SHORT = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+];
+
 export function formatFinancialPeriodLabel(
   periodKey: string,
-  startDayOfMonth = 1
+  startDayOfMonth = 1,
+  lang: AppLanguage = "vi"
 ): string {
   const [yearStr, monthStr] = periodKey.split("-");
   const month = Number(monthStr);
   const year = Number(yearStr);
   const startDay = Math.min(28, Math.max(1, Math.trunc(startDayOfMonth || 1)));
   if (!Number.isFinite(month) || !Number.isFinite(year)) return periodKey;
+  if (lang === "en") {
+    const mName = EN_MONTH_SHORT[month - 1] ?? String(month);
+    if (startDay <= 1) return `${mName} ${year}`;
+    return `${mName} ${year} (from day ${startDay})`;
+  }
   if (startDay <= 1) return `Tháng ${month}/${year}`;
   return `Kỳ ${month}/${year} (từ ngày ${startDay})`;
 }
@@ -174,10 +197,15 @@ export function computeLast6MonthsTrend(
   const anchorYear = Number(anchorYearStr) || referenceDate.getFullYear();
   const anchorMonthIndex = (Number(anchorMonthStr) || referenceDate.getMonth() + 1) - 1;
 
+  const lang = options?.lang ?? "vi";
   for (let i = 5; i >= 0; i--) {
     const d = new Date(anchorYear, anchorMonthIndex - i, 1);
     const key = getMonthKey(d);
-    const label = `T${d.getMonth() + 1}/${String(d.getFullYear()).slice(-2)}`;
+    const yr = String(d.getFullYear()).slice(-2);
+    const label =
+      lang === "en"
+        ? `${EN_MONTH_SHORT[d.getMonth()]} ${yr}`
+        : `T${d.getMonth() + 1}/${yr}`;
     buckets.set(key, { monthKey: key, label, income: 0, expense: 0, net: 0 });
     order.push(key);
   }

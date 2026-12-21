@@ -22,6 +22,7 @@ import {
   ShieldAlert,
   Lock,
   Mail,
+  Languages,
 } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -29,6 +30,11 @@ import {
   useSettings,
   type ThemeMode,
 } from "@/lib/settings";
+import {
+  SUPPORTED_LANGUAGES,
+  useI18n,
+  type TranslationKey,
+} from "@/lib/i18n";
 import {
   isSupabaseConfigured,
   supabase,
@@ -103,21 +109,21 @@ interface AppInfo {
   arch: string;
 }
 
-const TABLE_LABELS: { key: keyof CloudTableCounts; label: string }[] = [
-  { key: "transactions", label: "Giao dịch" },
-  { key: "accounts", label: "Tài khoản" },
-  { key: "categories", label: "Danh mục" },
-  { key: "budgets", label: "Ngân sách" },
-  { key: "tags", label: "Thẻ (Tags)" },
-  { key: "tags_association", label: "Liên kết Tag" },
-  { key: "planned_payment_rules", label: "Định kỳ" },
-  { key: "loans", label: "Khoản vay" },
-  { key: "loan_records", label: "Lịch sử vay" },
-  { key: "exchange_rates", label: "Tỷ giá" },
+const TABLE_LABELS: { key: keyof CloudTableCounts; labelKey: TranslationKey }[] = [
+  { key: "transactions", labelKey: "table.transactions" },
+  { key: "accounts", labelKey: "table.accounts" },
+  { key: "categories", labelKey: "table.categories" },
+  { key: "budgets", labelKey: "table.budgets" },
+  { key: "tags", labelKey: "table.tags" },
+  { key: "tags_association", labelKey: "table.tags_association" },
+  { key: "planned_payment_rules", labelKey: "table.planned_payment_rules" },
+  { key: "loans", labelKey: "table.loans" },
+  { key: "loan_records", labelKey: "table.loan_records" },
+  { key: "exchange_rates", labelKey: "table.exchange_rates" },
 ];
 
-function getSupabaseHost(url: string): string {
-  if (!url) return "Chưa cấu hình";
+function getSupabaseHost(url: string, fallback: string): string {
+  if (!url) return fallback;
   try {
     return new URL(url).host;
   } catch {
@@ -163,6 +169,7 @@ export function SettingsView({
   onSignOut,
 }: Props) {
   const { settings, updateSettings, resetSettings } = useSettings();
+  const { lang, locale, setLanguage, t } = useI18n();
 
   const [tableCounts, setTableCounts] = useState<CloudTableCounts | null>(null);
   const [loadingCounts, setLoadingCounts] = useState(false);
@@ -205,12 +212,12 @@ export function SettingsView({
       setHasLocalData(localAny);
     } catch (err) {
       setCountsError(
-        err instanceof Error ? err.message : "Không thể tải thống kê bảng."
+        err instanceof Error ? err.message : t("common.unknownError")
       );
     } finally {
       setLoadingCounts(false);
     }
-  }, [storageMode]);
+  }, [storageMode, t]);
 
   useEffect(() => {
     void loadCounts();
@@ -235,8 +242,8 @@ export function SettingsView({
 
   const currentPeriodHelper = useMemo(() => {
     const key = getFinancialPeriodKey(new Date(), settings.startDayOfMonth);
-    return formatFinancialPeriodLabel(key, settings.startDayOfMonth);
-  }, [settings.startDayOfMonth]);
+    return formatFinancialPeriodLabel(key, settings.startDayOfMonth, lang);
+  }, [settings.startDayOfMonth, lang]);
 
   const totalCloudRows = useMemo(() => {
     if (!tableCounts) return 0;
@@ -257,10 +264,14 @@ export function SettingsView({
               ? await exportAndroidBackupZip(settings)
               : await exportBackupJson();
       if (res.saved) {
-        toast.success(`Đã lưu file thành công${res.path ? `: ${res.path}` : "."}`);
+        toast.success(
+          t("manage.exportSuccess", {
+            path: res.path ? `: ${res.path}` : ".",
+          })
+        );
       }
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Xuất file thất bại.");
+      toast.error(err instanceof Error ? err.message : t("manage.exportError"));
     } finally {
       setExporting(null);
     }
@@ -271,8 +282,8 @@ export function SettingsView({
     await loadCounts();
     toast.success(
       storageMode === "cloud"
-        ? "Đã đồng bộ dữ liệu từ Supabase."
-        : "Đã tải lại dữ liệu Offline."
+        ? t("settings.syncSuccessCloud")
+        : t("settings.syncSuccessLocal")
     );
   }
 
@@ -290,10 +301,10 @@ export function SettingsView({
         return;
       }
       setCloudPassword("");
-      toast.success("Đã đăng nhập Supabase Cloud Sync thành công.");
+      toast.success(t("settings.cloudSignInSuccess"));
     } catch (err) {
       toast.error(
-        err instanceof Error ? err.message : "Đăng nhập Cloud thất bại."
+        err instanceof Error ? err.message : t("settings.cloudSignInError")
       );
     } finally {
       setSigningInCloud(false);
@@ -302,17 +313,20 @@ export function SettingsView({
 
   async function handlePushLocalToCloud() {
     setSyncBusy("push");
-    setSyncProgress({ percent: 0, stage: "Đang chuẩn bị đẩy dữ liệu..." });
+    setSyncProgress({ percent: 0, stage: t("import.preparing") });
     try {
       const res = await pushLocalDataToCloud(setSyncProgress);
       if (!res.ok) {
-        toast.error(res.errors[0] ?? "Đẩy dữ liệu Offline lên Cloud thất bại.");
+        toast.error(res.errors[0] ?? t("settings.pushError"));
         return;
       }
       await onRefresh();
       await loadCounts();
       toast.success(
-        `Đã đẩy dữ liệu Offline lên Supabase Cloud (${res.importedCounts.transactions} giao dịch, ${res.importedCounts.accounts} tài khoản).`
+        t("settings.pushSuccess", {
+          tx: res.importedCounts.transactions,
+          acc: res.importedCounts.accounts,
+        })
       );
     } finally {
       setSyncBusy(null);
@@ -322,16 +336,18 @@ export function SettingsView({
 
   async function handleCacheCloudToLocal() {
     setSyncBusy("cache");
-    setSyncProgress({ percent: 0, stage: "Đang tải bản sao Cloud..." });
+    setSyncProgress({ percent: 0, stage: t("import.preparing") });
     try {
       const res = await cacheCloudDataToLocal(setSyncProgress);
       if (!res.ok) {
-        toast.error(res.error ?? "Không thể tải bản sao Cloud về Offline.");
+        toast.error(res.error ?? t("settings.cacheError"));
         return;
       }
       await loadCounts();
       toast.success(
-        `Đã lưu bản sao Cloud (${res.count.toLocaleString("vi-VN")} bản ghi) vào bộ nhớ Offline trên PC.`
+        t("settings.cacheSuccess", {
+          count: res.count.toLocaleString(locale),
+        })
       );
     } finally {
       setSyncBusy(null);
@@ -342,7 +358,7 @@ export function SettingsView({
   function confirmResetLocalSettings() {
     resetSettings();
     setResetDialogOpen(false);
-    toast.success("Đã khôi phục cài đặt cục bộ trên PC về mặc định.");
+    toast.success(t("settings.resetSuccess"));
   }
 
   function openDeleteModal() {
@@ -357,7 +373,7 @@ export function SettingsView({
     try {
       const res = await softDeleteAllUserData();
       if (!res.ok) {
-        toast.error(res.error ?? "Xóa dữ liệu thất bại.");
+        toast.error(res.error ?? t("settings.deleteAllError"));
         return;
       }
       await onRefresh();
@@ -365,8 +381,8 @@ export function SettingsView({
       setDeleteModalOpen(false);
       toast.success(
         storageMode === "cloud"
-          ? "Đã xóa mềm toàn bộ dữ liệu trên Cloud (đồng bộ qua deleted_at)."
-          : "Đã xóa mềm toàn bộ dữ liệu Offline cục bộ trên PC."
+          ? t("settings.deleteAllCloudSuccess")
+          : t("settings.deleteAllLocalSuccess")
       );
     } finally {
       setDeletingAll(false);
@@ -374,11 +390,11 @@ export function SettingsView({
   }
 
   const sections = [
-    { id: "sec-profile", label: "Hồ sơ & Cloud", icon: User },
-    { id: "sec-backup", label: "Sao lưu & Nhập", icon: Database },
-    { id: "sec-display", label: "Hiển thị & Tài chính", icon: Palette },
-    { id: "sec-desktop", label: "Desktop & Phím tắt", icon: Monitor },
-    { id: "sec-danger", label: "Vùng nguy hiểm & App", icon: AlertTriangle },
+    { id: "sec-profile", label: t("settings.navProfile"), icon: User },
+    { id: "sec-backup", label: t("settings.navBackup"), icon: Database },
+    { id: "sec-display", label: t("settings.navDisplay"), icon: Palette },
+    { id: "sec-desktop", label: t("settings.navDesktop"), icon: Monitor },
+    { id: "sec-danger", label: t("settings.navDanger"), icon: AlertTriangle },
   ];
 
   const themeOptions: {
@@ -386,19 +402,19 @@ export function SettingsView({
     label: string;
     icon: typeof Sun;
   }[] = [
-    { value: "light", label: "Sáng", icon: Sun },
-    { value: "dark", label: "Tối", icon: Moon },
-    { value: "auto", label: "Theo hệ thống", icon: Monitor },
+    { value: "light", label: t("settings.themeLight"), icon: Sun },
+    { value: "dark", label: t("settings.themeDark"), icon: Moon },
+    { value: "auto", label: t("settings.themeAuto"), icon: Monitor },
   ];
 
   return (
     <div className="space-y-6 animate-in fade-in-0 duration-200">
       <div>
         <h2 className="text-lg font-bold tracking-tight text-foreground">
-          Cấu hình ứng dụng
+          {t("settings.header")}
         </h2>
         <p className="text-xs text-muted-foreground">
-          Cấu hình cá nhân được lưu cục bộ trên PC (<code>localStorage</code>), không làm thay đổi schema Supabase.
+          {t("settings.subtitle")}
         </p>
       </div>
 
@@ -421,7 +437,7 @@ export function SettingsView({
 
         {/* Main Settings Sections */}
         <div className="lg:col-span-3 space-y-6">
-          {/* 1. Hồ sơ & Đồng bộ Cloud */}
+          {/* 1. Profile & Cloud Sync */}
           <Card id="sec-profile">
             <CardContent className="p-5 space-y-5">
               <div className="flex items-center gap-2.5">
@@ -430,17 +446,19 @@ export function SettingsView({
                 </div>
                 <div>
                   <h3 className="text-base font-bold text-foreground">
-                    Hồ sơ &amp; Đồng bộ Cloud
+                    {t("settings.profileTitle")}
                   </h3>
                   <p className="text-xs text-muted-foreground">
-                    Thông tin hiển thị, tiền tệ mặc định và trạng thái Supabase
+                    {t("settings.profileDesc")}
                   </p>
                 </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-1.5">
-                  <Label htmlFor="settings-display-name">Tên hiển thị (PC)</Label>
+                  <Label htmlFor="settings-display-name">
+                    {t("settings.displayNameLabel")}
+                  </Label>
                   <Input
                     id="settings-display-name"
                     type="text"
@@ -448,12 +466,12 @@ export function SettingsView({
                     onChange={(e) =>
                       updateSettings({ displayName: e.target.value })
                     }
-                    placeholder="Ví dụ: LongHaiTown"
+                    placeholder={t("login.displayNamePlaceholder")}
                   />
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label>Tiền tệ mặc định</Label>
+                  <Label>{t("settings.defaultCurrencyLabel")}</Label>
                   <Select
                     value={settings.defaultCurrency}
                     onValueChange={(v) => updateSettings({ defaultCurrency: v })}
@@ -480,17 +498,19 @@ export function SettingsView({
                       {storageMode === "cloud" ? (
                         <Badge variant="income">
                           <Cloud className="size-3.5" />
-                          Chế độ Supabase Cloud
+                          {t("settings.modeCloudBadge")}
                         </Badge>
                       ) : (
                         <Badge variant="default">
                           <HardDrive className="size-3.5" />
-                          Chế độ Offline (Cục bộ trên PC)
+                          {t("settings.modeOfflineBadge")}
                         </Badge>
                       )}
                       {tableCounts && (
                         <span className="font-mono text-income font-semibold tabular-nums">
-                          {totalCloudRows.toLocaleString("vi-VN")} bản ghi active
+                          {t("settings.activeRowsCount", {
+                            count: totalCloudRows.toLocaleString(locale),
+                          })}
                         </span>
                       )}
                     </div>
@@ -498,30 +518,33 @@ export function SettingsView({
                     {storageMode === "cloud" ? (
                       <>
                         <div className="text-muted-foreground pt-1">
-                          Tài khoản:{" "}
+                          {t("settings.accountLabel")}{" "}
                           <span className="font-semibold text-foreground">
                             {userEmail}
                           </span>
                         </div>
                         <div className="text-muted-foreground">
-                          Supabase Host:{" "}
+                          {t("settings.supabaseHostLabel")}{" "}
                           <code className="text-foreground/85">
-                            {getSupabaseHost(SUPABASE_URL)}
+                            {getSupabaseHost(
+                              SUPABASE_URL,
+                              t("settings.notConfigured")
+                            )}
                           </code>
                         </div>
                       </>
                     ) : (
                       <div className="text-muted-foreground pt-1">
-                        Lưu trữ trong IndexedDB cục bộ — không bắt buộc đăng nhập Supabase.
+                        {t("settings.offlineStorageDesc")}
                       </div>
                     )}
 
                     <div className="text-muted-foreground">
-                      Làm mới gần nhất:{" "}
+                      {t("settings.lastRefreshed")}{" "}
                       <span className="font-medium text-foreground/85">
                         {lastSyncedAt
-                          ? formatDateTimeVi(lastSyncedAt)
-                          : "Chưa tải"}
+                          ? formatDateTimeVi(lastSyncedAt, lang)
+                          : t("settings.neverLoaded")}
                       </span>
                     </div>
                   </div>
@@ -539,7 +562,9 @@ export function SettingsView({
                           (syncing || loadingCounts) && "animate-spin"
                         )}
                       />
-                      {storageMode === "cloud" ? "Đồng bộ ngay" : "Tải lại"}
+                      {storageMode === "cloud"
+                        ? t("settings.syncNow")
+                        : t("settings.reload")}
                     </Button>
 
                     {storageMode === "cloud" && (
@@ -552,7 +577,7 @@ export function SettingsView({
                         className="hover:border-destructive/50 hover:text-destructive"
                       >
                         <LogOut className="size-3.5" />
-                        Đăng xuất (về Offline)
+                        {t("settings.signOutToOffline")}
                       </Button>
                     )}
                   </div>
@@ -572,7 +597,7 @@ export function SettingsView({
                       ) : (
                         <Download className="size-3.5 text-income" />
                       )}
-                      Tải bản sao Cloud về Offline
+                      {t("settings.cacheCloudToLocal")}
                     </Button>
 
                     {hasLocalData && (
@@ -589,7 +614,7 @@ export function SettingsView({
                         ) : (
                           <UploadCloud className="size-3.5" />
                         )}
-                        Đẩy dữ liệu Offline lên Cloud
+                        {t("settings.pushLocalToCloud")}
                       </Button>
                     )}
 
@@ -603,13 +628,11 @@ export function SettingsView({
                   <div className="border-t border-border pt-3 space-y-3">
                     <div className="text-xs font-bold text-foreground flex items-center gap-2">
                       <Cloud className="size-4 text-income" />
-                      <span>Cloud Sync (Supabase) — Tùy chọn</span>
+                      <span>{t("settings.cloudSyncOptional")}</span>
                     </div>
                     {!isSupabaseConfigured ? (
                       <p className="text-xs text-muted-foreground">
-                        Chưa cấu hình <code>VITE_SUPABASE_URL</code> và{" "}
-                        <code>VITE_SUPABASE_PUBLISHABLE_KEY</code> trong{" "}
-                        <code>desktop/.env</code>. App hoạt động đầy đủ ở chế độ Offline.
+                        {t("settings.envMissingDesc")}
                       </p>
                     ) : (
                       <form
@@ -617,8 +640,11 @@ export function SettingsView({
                         className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 items-end"
                       >
                         <div className="space-y-1">
-                          <Label htmlFor="cloud-email" className="text-[11px] text-muted-foreground">
-                            Email Supabase
+                          <Label
+                            htmlFor="cloud-email"
+                            className="text-[11px] text-muted-foreground"
+                          >
+                            {t("settings.supabaseEmail")}
                           </Label>
                           <div className="relative">
                             <Mail className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 size-3.5 text-muted-foreground" />
@@ -634,8 +660,11 @@ export function SettingsView({
                           </div>
                         </div>
                         <div className="space-y-1">
-                          <Label htmlFor="cloud-password" className="text-[11px] text-muted-foreground">
-                            Mật khẩu
+                          <Label
+                            htmlFor="cloud-password"
+                            className="text-[11px] text-muted-foreground"
+                          >
+                            {t("settings.password")}
                           </Label>
                           <div className="relative">
                             <Lock className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 size-3.5 text-muted-foreground" />
@@ -659,7 +688,7 @@ export function SettingsView({
                           {signingInCloud && (
                             <Loader2 className="size-3.5 animate-spin" />
                           )}
-                          Đăng nhập Supabase
+                          {t("settings.signInSupabase")}
                         </Button>
                       </form>
                     )}
@@ -671,25 +700,26 @@ export function SettingsView({
                 ) : (
                   <div className="space-y-1.5">
                     <div className="text-[11px] font-semibold text-muted-foreground">
-                      Thống kê 10 bảng (
-                      {storageMode === "cloud"
-                        ? "Supabase Cloud"
-                        : "Cục bộ Offline"}
-                      )
+                      {t("settings.tableStatsHeader", {
+                        mode:
+                          storageMode === "cloud"
+                            ? t("settings.tableStatsCloud")
+                            : t("settings.tableStatsOffline"),
+                      })}
                     </div>
                     <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
-                      {TABLE_LABELS.map(({ key, label }) => (
+                      {TABLE_LABELS.map(({ key, labelKey }) => (
                         <div
                           key={key}
                           className="rounded-lg border border-border bg-card px-2.5 py-2"
                         >
                           <div className="text-[10px] text-muted-foreground truncate">
-                            {label}
+                            {t(labelKey)}
                           </div>
                           <div className="font-mono text-sm font-bold tabular-nums text-foreground">
                             {tableCounts
-                              ? tableCounts[key].toLocaleString("vi-VN")
-                              : "—"}
+                              ? tableCounts[key].toLocaleString(locale)
+                              : t("common.none")}
                           </div>
                         </div>
                       ))}
@@ -700,7 +730,7 @@ export function SettingsView({
             </CardContent>
           </Card>
 
-          {/* 2. Sao lưu & Nhập dữ liệu */}
+          {/* 2. Backup & Data Import */}
           <Card id="sec-backup">
             <CardContent className="p-5 space-y-5">
               <div className="flex items-center gap-2.5">
@@ -709,10 +739,10 @@ export function SettingsView({
                 </div>
                 <div>
                   <h3 className="text-base font-bold text-foreground">
-                    Sao lưu &amp; Nhập dữ liệu
+                    {t("settings.backupTitle")}
                   </h3>
                   <p className="text-xs text-muted-foreground">
-                    Xuất dữ liệu ngay và khôi phục tương thích Android Ivy Wallet
+                    {t("settings.backupDesc")}
                   </p>
                 </div>
               </div>
@@ -726,10 +756,10 @@ export function SettingsView({
                 >
                   <div>
                     <div className="text-sm font-bold text-foreground">
-                      Sao lưu Cloud JSON (10 bảng)
+                      {t("settings.exportJsonTitle")}
                     </div>
                     <p className="text-xs text-muted-foreground mt-0.5">
-                      Xuất đầy đủ 10 bảng active ra file <code>.json</code>
+                      {t("settings.exportJsonDesc")}
                     </p>
                   </div>
                   {exporting === "json" ? (
@@ -747,10 +777,10 @@ export function SettingsView({
                 >
                   <div>
                     <div className="text-sm font-bold text-foreground">
-                      Sao lưu chuẩn Android (.zip UTF-16)
+                      {t("settings.exportAndroidZipTitle")}
                     </div>
                     <p className="text-xs text-muted-foreground mt-0.5">
-                      Đóng gói <code>IvyWalletCompleteData</code> để khôi phục lên Android
+                      {t("settings.exportAndroidZipDesc")}
                     </p>
                   </div>
                   {exporting === "android-zip" ? (
@@ -768,10 +798,10 @@ export function SettingsView({
                 >
                   <div>
                     <div className="text-sm font-bold text-foreground">
-                      Xuất CSV Excel (11 cột + Tags)
+                      {t("settings.exportCsvDesktopTitle")}
                     </div>
                     <p className="text-xs text-muted-foreground mt-0.5">
-                      UTF-8 BOM mở trực tiếp tiếng Việt trên Excel
+                      {t("settings.exportCsvDesktopDesc")}
                     </p>
                   </div>
                   {exporting === "csv-desktop" ? (
@@ -789,10 +819,10 @@ export function SettingsView({
                 >
                   <div>
                     <div className="text-sm font-bold text-foreground">
-                      Xuất CSV Ivy Android (15 cột)
+                      {t("settings.exportCsvAndroidTitle")}
                     </div>
                     <p className="text-xs text-muted-foreground mt-0.5">
-                      Đúng schema <code>IvyCsvRow</code> để nhập vào Ivy Wallet Android
+                      {t("settings.exportCsvAndroidDesc")}
                     </p>
                   </div>
                   {exporting === "csv-android" ? (
@@ -807,10 +837,10 @@ export function SettingsView({
                 <div className="space-y-1">
                   <div className="flex items-center gap-2 text-xs font-bold text-income">
                     <UploadCloud className="size-4" />
-                    <span>Nhập / Khôi phục dữ liệu từ file</span>
+                    <span>{t("settings.importBoxTitle")}</span>
                   </div>
                   <p className="text-xs text-muted-foreground">
-                    Tự nhận diện Backup Ivy (<code>.zip</code> UTF-16, <code>.json</code> Android &amp; Desktop) và CSV Ivy (15/11 cột); có xem trước Dry-run &amp; tự kiểm tra khóa ngoại (FK).
+                    {t("settings.importBoxDesc")}
                   </p>
                 </div>
                 <Button
@@ -820,13 +850,13 @@ export function SettingsView({
                   className="shrink-0"
                 >
                   <UploadCloud className="size-4" />
-                  Mở trình Nhập dữ liệu
+                  {t("settings.openImportWizard")}
                 </Button>
               </div>
             </CardContent>
           </Card>
 
-          {/* 3. Hiển thị & Quy tắc tài chính */}
+          {/* 3. Display, Language & Financial Rules */}
           <Card id="sec-display">
             <CardContent className="p-5 space-y-5">
               <div className="flex items-center gap-2.5">
@@ -835,17 +865,48 @@ export function SettingsView({
                 </div>
                 <div>
                   <h3 className="text-base font-bold text-foreground">
-                    Hiển thị &amp; Quy tắc tài chính
+                    {t("settings.displayTitle")}
                   </h3>
                   <p className="text-xs text-muted-foreground">
-                    Đồng bộ các tùy chọn hiển thị &amp; chu kỳ tháng tương tự bản Android
+                    {t("settings.displayDesc")}
                   </p>
+                </div>
+              </div>
+
+              {/* Language Switcher */}
+              <div className="space-y-1.5">
+                <Label className="inline-flex items-center gap-1.5">
+                  <Languages className="size-3.5 text-primary" />
+                  {t("settings.languageLabel")}
+                </Label>
+                <div className="grid grid-cols-2 gap-1.5 rounded-xl border border-border bg-[var(--bg-input)] p-1 max-w-sm">
+                  {SUPPORTED_LANGUAGES.map((item) => {
+                    const active = lang === item.code;
+                    return (
+                      <button
+                        key={item.code}
+                        type="button"
+                        onClick={() => setLanguage(item.code)}
+                        className={cn(
+                          "flex items-center justify-center gap-2 rounded-lg py-2 text-xs font-semibold transition-all cursor-pointer",
+                          active
+                            ? "bg-primary text-primary-foreground shadow-xs"
+                            : "text-muted-foreground hover:text-foreground"
+                        )}
+                      >
+                        <span className="font-mono text-[10px] opacity-80">
+                          {item.code.toUpperCase()}
+                        </span>
+                        <span>{item.nativeLabel}</span>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-1.5">
-                  <Label>Giao diện (Theme)</Label>
+                  <Label>{t("settings.themeLabel")}</Label>
                   <div className="grid grid-cols-3 gap-1.5 rounded-xl border border-border bg-[var(--bg-input)] p-1">
                     {themeOptions.map(({ value, label, icon: Icon }) => {
                       const active = settings.theme === value;
@@ -870,7 +931,7 @@ export function SettingsView({
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label>Ngày bắt đầu tháng tài chính (1–28)</Label>
+                  <Label>{t("settings.startDayLabel")}</Label>
                   <Select
                     value={String(settings.startDayOfMonth)}
                     onValueChange={(v) =>
@@ -883,13 +944,13 @@ export function SettingsView({
                     <SelectContent>
                       {Array.from({ length: 28 }, (_, i) => i + 1).map((day) => (
                         <SelectItem key={day} value={String(day)}>
-                          Ngày {day} hàng tháng
+                          {t("settings.dayOption", { day })}
                         </SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
                   <p className="text-[11px] text-muted-foreground">
-                    Kỳ hiện tại:{" "}
+                    {t("settings.currentPeriod")}{" "}
                     <strong className="text-foreground/85">
                       {currentPeriodHelper}
                     </strong>
@@ -901,28 +962,28 @@ export function SettingsView({
                 <SettingToggleRow
                   checked={settings.hideBalance}
                   onChange={(next) => updateSettings({ hideBalance: next })}
-                  label="Ẩn số dư (Hide balance)"
-                  description="Che toàn bộ số tiền và số dư bằng •••••• (phím tắt Ctrl + H)"
+                  label={t("settings.hideBalanceLabel")}
+                  description={t("settings.hideBalanceDesc")}
                 />
                 <SettingToggleRow
                   checked={settings.hideIncome}
                   onChange={(next) => updateSettings({ hideIncome: next })}
-                  label="Ẩn thu nhập (Hide income)"
-                  description="Ẩn thẻ Thu nhập, tỷ lệ tiết kiệm và cột Thu nhập trên biểu đồ Tổng quan"
+                  label={t("settings.hideIncomeLabel")}
+                  description={t("settings.hideIncomeDesc")}
                 />
                 <SettingToggleRow
                   checked={settings.treatTransfersAsIncomeExpense}
                   onChange={(next) =>
                     updateSettings({ treatTransfersAsIncomeExpense: next })
                   }
-                  label="Tính chuyển khoản như Thu / Chi"
-                  description="Khi bật, giao dịch TRANSFER được cộng vào cả tổng Chi (tài khoản nguồn) và Thu (tài khoản đích)"
+                  label={t("settings.treatTransfersLabel")}
+                  description={t("settings.treatTransfersDesc")}
                 />
               </div>
             </CardContent>
           </Card>
 
-          {/* 4. Ứng dụng Desktop & Phím tắt */}
+          {/* 4. Desktop App & Shortcuts */}
           <Card id="sec-desktop">
             <CardContent className="p-5 space-y-5">
               <div className="flex items-center gap-2.5">
@@ -931,17 +992,17 @@ export function SettingsView({
                 </div>
                 <div>
                   <h3 className="text-base font-bold text-foreground">
-                    Ứng dụng Desktop &amp; Phím tắt
+                    {t("settings.desktopTitle")}
                   </h3>
                   <p className="text-xs text-muted-foreground">
-                    Hành vi làm mới nền, khay hệ thống và phím tắt thao tác nhanh trên PC
+                    {t("settings.desktopDesc")}
                   </p>
                 </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-start">
                 <div className="space-y-1.5">
-                  <Label>Tự động làm mới nền</Label>
+                  <Label>{t("settings.autoRefreshLabel")}</Label>
                   <Select
                     value={String(settings.autoRefreshMinutes)}
                     onValueChange={(v) =>
@@ -952,10 +1013,18 @@ export function SettingsView({
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="0">Tắt (chỉ làm mới thủ công)</SelectItem>
-                      <SelectItem value="5">Mỗi 5 phút</SelectItem>
-                      <SelectItem value="15">Mỗi 15 phút</SelectItem>
-                      <SelectItem value="30">Mỗi 30 phút</SelectItem>
+                      <SelectItem value="0">
+                        {t("settings.autoRefreshOff")}
+                      </SelectItem>
+                      <SelectItem value="5">
+                        {t("settings.autoRefreshMinutes", { min: 5 })}
+                      </SelectItem>
+                      <SelectItem value="15">
+                        {t("settings.autoRefreshMinutes", { min: 15 })}
+                      </SelectItem>
+                      <SelectItem value="30">
+                        {t("settings.autoRefreshMinutes", { min: 30 })}
+                      </SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
@@ -964,8 +1033,8 @@ export function SettingsView({
                   <SettingToggleRow
                     checked={settings.closeToTray}
                     onChange={(next) => updateSettings({ closeToTray: next })}
-                    label="Thu nhỏ xuống System Tray khi đóng"
-                    description="Khi bật, bấm nút X cửa sổ app PC sẽ ẩn xuống khay hệ thống thay vì thoát hẳn."
+                    label={t("settings.closeToTrayLabel")}
+                    description={t("settings.closeToTrayDesc")}
                   />
                 </div>
               </div>
@@ -973,15 +1042,15 @@ export function SettingsView({
               <div className="rounded-xl border border-border bg-secondary/40 p-4 space-y-3">
                 <div className="flex items-center gap-2 text-xs font-bold text-foreground">
                   <Keyboard className="size-4 text-primary" />
-                  <span>Phím tắt bàn phím</span>
+                  <span>{t("settings.shortcutsTitle")}</span>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 text-xs">
                   {[
-                    { key: "N", desc: "Thêm giao dịch mới" },
-                    { key: "Ctrl + H", desc: "Ẩn / Hiện số dư" },
-                    { key: "Ctrl + R", desc: "Đồng bộ dữ liệu" },
-                    { key: "Ctrl + ,", desc: "Mở trang Cài đặt" },
-                    { key: "Esc", desc: "Đóng hộp thoại" },
+                    { key: "N", desc: t("settings.shortcutNewTx") },
+                    { key: "Ctrl + H", desc: t("settings.shortcutHideBalance") },
+                    { key: "Ctrl + R", desc: t("settings.shortcutSync") },
+                    { key: "Ctrl + ,", desc: t("settings.shortcutSettings") },
+                    { key: "Esc", desc: t("settings.shortcutEsc") },
                   ].map((item) => (
                     <div
                       key={item.key}
@@ -998,7 +1067,7 @@ export function SettingsView({
 
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
                 <p className="text-xs text-muted-foreground">
-                  Khôi phục cài đặt chỉ đặt lại tùy chọn cục bộ trên PC, không ảnh hưởng dữ liệu tài chính.
+                  {t("settings.resetDesc")}
                 </p>
                 <Button
                   type="button"
@@ -1008,13 +1077,13 @@ export function SettingsView({
                   className="hover:border-warning/60 shrink-0"
                 >
                   <RotateCcw className="size-3.5 text-warning" />
-                  Khôi phục cài đặt mặc định
+                  {t("settings.resetButton")}
                 </Button>
               </div>
             </CardContent>
           </Card>
 
-          {/* 5. Vùng nguy hiểm & Thông tin ứng dụng */}
+          {/* 5. Danger Zone & App Info */}
           <Card id="sec-danger" className="border-destructive/35">
             <CardContent className="p-5 space-y-5">
               <div className="flex items-center justify-between gap-4 flex-wrap">
@@ -1024,12 +1093,12 @@ export function SettingsView({
                   </div>
                   <div>
                     <h3 className="text-base font-bold text-destructive">
-                      Vùng nguy hiểm
+                      {t("settings.dangerTitle")}
                     </h3>
                     <p className="text-xs text-muted-foreground">
                       {storageMode === "cloud"
-                        ? "Xóa mềm toàn bộ 10 bảng dữ liệu trên Supabase Cloud (gắn deleted_at để Android đồng bộ sạch)."
-                        : "Xóa mềm toàn bộ 10 bảng dữ liệu Offline cục bộ trên PC."}
+                        ? t("settings.dangerDescCloud")
+                        : t("settings.dangerDescLocal")}
                     </p>
                   </div>
                 </div>
@@ -1042,8 +1111,8 @@ export function SettingsView({
                 >
                   <AlertTriangle className="size-3.5" />
                   {storageMode === "cloud"
-                    ? "Xóa toàn bộ dữ liệu trên Cloud"
-                    : "Xóa toàn bộ dữ liệu cục bộ"}
+                    ? t("settings.deleteAllCloudBtn")
+                    : t("settings.deleteAllLocalBtn")}
                 </Button>
               </div>
 
@@ -1058,7 +1127,7 @@ export function SettingsView({
                   </span>
                 </div>
                 <span className="font-semibold text-foreground/80">
-                  Giấy phép GNU GPL v3.0
+                  {t("settings.licenseLabel")}
                 </span>
               </div>
             </CardContent>
@@ -1070,15 +1139,15 @@ export function SettingsView({
       <AlertDialog open={resetDialogOpen} onOpenChange={setResetDialogOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Khôi phục cài đặt mặc định?</AlertDialogTitle>
+            <AlertDialogTitle>{t("settings.resetDialogTitle")}</AlertDialogTitle>
             <AlertDialogDescription>
-              Toàn bộ tùy chọn giao diện, ngày bắt đầu tháng và phím tắt cục bộ trên PC sẽ được đặt về mặc định. Dữ liệu tài chính trên Cloud/Offline không bị ảnh hưởng.
+              {t("settings.resetDialogDesc")}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Hủy</AlertDialogCancel>
+            <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
             <AlertDialogAction onClick={confirmResetLocalSettings}>
-              Khôi phục mặc định
+              {t("settings.resetConfirm")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -1096,32 +1165,20 @@ export function SettingsView({
             <AlertDialogTitle className="flex items-center gap-2 text-destructive">
               <AlertTriangle className="size-5" />
               {deleteStep === 1
-                ? "Xác nhận xóa toàn bộ dữ liệu?"
-                : "Bước 2/2 — Xác nhận lần cuối"}
+                ? t("settings.deleteStep1Title")
+                : t("settings.deleteStep2Title")}
             </AlertDialogTitle>
             <AlertDialogDescription>
-              {deleteStep === 1 ? (
-                <>
-                  Thao tác này sẽ đánh dấu xóa mềm (<code>deleted_at</code>) toàn bộ giao dịch, tài khoản, danh mục, ngân sách, khoản vay và thẻ{" "}
-                  {storageMode === "cloud" ? (
-                    <>
-                      trên tài khoản Cloud <strong>{userEmail}</strong>
-                    </>
-                  ) : (
-                    <strong>cục bộ trên PC</strong>
-                  )}
-                  . Bạn nên sao lưu JSON trước khi tiếp tục.
-                </>
-              ) : (
-                <>
-                  Nhập chính xác chữ{" "}
-                  <code className="rounded bg-destructive/15 px-1.5 py-0.5 font-mono font-bold text-destructive">
-                    DELETE
-                  </code>{" "}
-                  vào ô bên dưới để xác nhận xóa toàn bộ dữ liệu{" "}
-                  {storageMode === "cloud" ? "trên Cloud" : "cục bộ trên PC"}.
-                </>
-              )}
+              {deleteStep === 1
+                ? storageMode === "cloud"
+                  ? t("settings.deleteStep1DescCloud", { email: userEmail })
+                  : t("settings.deleteStep1DescLocal")
+                : t("settings.deleteStep2Desc", {
+                    scope:
+                      storageMode === "cloud"
+                        ? t("settings.deleteScopeCloud")
+                        : t("settings.deleteScopeLocal"),
+                  })}
             </AlertDialogDescription>
           </AlertDialogHeader>
 
@@ -1139,14 +1196,14 @@ export function SettingsView({
               ) : (
                 <Download className="size-4" />
               )}
-              Sao lưu Backup JSON ngay
+              {t("settings.backupJsonNow")}
             </Button>
           ) : (
             <Input
               type="text"
               value={deleteConfirmText}
               onChange={(e) => setDeleteConfirmText(e.target.value)}
-              placeholder="Nhập DELETE"
+              placeholder={t("settings.deletePlaceholder")}
               className="border-destructive/40 focus-visible:border-destructive focus-visible:ring-destructive/25 font-mono"
             />
           )}
@@ -1154,14 +1211,14 @@ export function SettingsView({
           <AlertDialogFooter>
             {deleteStep === 1 ? (
               <>
-                <AlertDialogCancel>Hủy</AlertDialogCancel>
+                <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
                 <Button
                   type="button"
                   variant="destructive"
                   size="sm"
                   onClick={() => setDeleteStep(2)}
                 >
-                  Tôi hiểu, tiếp tục
+                  {t("settings.continueDelete")}
                 </Button>
               </>
             ) : (
@@ -1173,7 +1230,7 @@ export function SettingsView({
                   disabled={deletingAll}
                   onClick={() => setDeleteStep(1)}
                 >
-                  Quay lại
+                  {t("common.back")}
                 </Button>
                 <Button
                   type="button"
@@ -1184,8 +1241,8 @@ export function SettingsView({
                 >
                   {deletingAll && <Loader2 className="size-3.5 animate-spin" />}
                   {storageMode === "cloud"
-                    ? "Xóa vĩnh viễn khỏi Cloud"
-                    : "Xóa toàn bộ dữ liệu cục bộ"}
+                    ? t("settings.confirmDeleteCloud")
+                    : t("settings.confirmDeleteLocal")}
                 </Button>
               </>
             )}
@@ -1202,9 +1259,7 @@ export function SettingsView({
         onImported={async () => {
           await onRefresh();
           await loadCounts();
-          toast.success(
-            "Đã nhập dữ liệu và đồng bộ lại toàn bộ số liệu thành công."
-          );
+          toast.success(t("settings.importDoneToast"));
         }}
       />
     </div>
