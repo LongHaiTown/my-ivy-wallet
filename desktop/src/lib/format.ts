@@ -84,3 +84,119 @@ export function formatDateTimeVi(iso: string | null): string {
     minute: "2-digit",
   }).format(new Date(iso));
 }
+
+/**
+ * Normalizes a user-typed or pasted amount string into a clean numeric string
+ * using `.` as the decimal separator and no thousand separators.
+ *
+ * Examples:
+ * - "1,500,000" -> "1500000"
+ * - "1,234.56" -> "1234.56"
+ * - "1.500.000 đ" -> "1500000"
+ * - "1.500.000,75" -> "1500000.75"
+ * - ".5" -> "0.5"
+ * - "123." -> "123."
+ */
+export function sanitizeRawAmount(
+  input: string,
+  maxDecimals = 6
+): string {
+  if (!input) return "";
+
+  // Strip currency symbols, spaces, and letters while keeping digits, `.` and `,`
+  let working = input.replace(/[^0-9.,]/g, "");
+  if (!working) return "";
+
+  // Handle pasted European/Vietnamese thousand-separated values strictly
+  // (e.g. "1.500.000" or "1.500.000,75" — groups of 3 digits separated by dots)
+  if (/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(working)) {
+    working = working.replace(/\./g, "").replace(",", ".");
+  } else {
+    working = working.replace(/,/g, "");
+  }
+
+  // Keep only digits and decimal point
+  working = working.replace(/[^0-9.]/g, "");
+  if (!working) return "";
+
+  const firstDot = working.indexOf(".");
+  if (firstDot === -1) {
+    // Strip redundant leading zeros while preserving a single "0"
+    const normalizedInt = working.replace(/^0+(?=\d)/, "");
+    return normalizedInt;
+  }
+
+  const rawInt = working.slice(0, firstDot).replace(/^0+(?=\d)/, "");
+  const intPart = rawInt === "" ? "0" : rawInt;
+  const decPart = working
+    .slice(firstDot + 1)
+    .replace(/\./g, "")
+    .slice(0, maxDecimals);
+
+  return `${intPart}.${decPart}`;
+}
+
+/**
+ * Formats a raw numeric string (from `sanitizeRawAmount`) with `,` thousand
+ * separators while preserving in-progress decimal typing (e.g. "123." or "123.50").
+ */
+export function formatAmountInput(raw: string): string {
+  if (!raw) return "";
+  const dotIdx = raw.indexOf(".");
+  const intPart = dotIdx === -1 ? raw : raw.slice(0, dotIdx);
+  const decPart = dotIdx === -1 ? null : raw.slice(dotIdx + 1);
+
+  const formattedInt = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  return decPart === null ? formattedInt : `${formattedInt}.${decPart}`;
+}
+
+/**
+ * Parses a raw or formatted amount string into a finite non-negative number.
+ * Returns `NaN` when the input is empty or invalid.
+ */
+export function parseRawAmount(input: string): number {
+  const clean = sanitizeRawAmount(input);
+  if (!clean || clean === ".") return Number.NaN;
+  const num = Number(clean);
+  return Number.isFinite(num) ? num : Number.NaN;
+}
+
+/**
+ * Counts digits and decimal points appearing before `caretPos` in a display string.
+ */
+export function countSignificantCharsBefore(
+  displayValue: string,
+  caretPos: number
+): number {
+  let count = 0;
+  const limit = Math.min(caretPos, displayValue.length);
+  for (let i = 0; i < limit; i++) {
+    const ch = displayValue[i];
+    if ((ch >= "0" && ch <= "9") || ch === ".") {
+      count++;
+    }
+  }
+  return count;
+}
+
+/**
+ * Maps a significant-character count back to the corresponding caret index
+ * in a newly formatted display string.
+ */
+export function findCaretPositionForSignificantCount(
+  formattedValue: string,
+  significantCount: number
+): number {
+  if (significantCount <= 0) return 0;
+  let seen = 0;
+  for (let i = 0; i < formattedValue.length; i++) {
+    const ch = formattedValue[i];
+    if ((ch >= "0" && ch <= "9") || ch === ".") {
+      seen++;
+      if (seen === significantCount) {
+        return i + 1;
+      }
+    }
+  }
+  return formattedValue.length;
+}
