@@ -8,6 +8,7 @@ import {
   ArrowLeftRight,
   Target,
   ArrowRight,
+  ReceiptText,
 } from "lucide-react";
 import type {
   AccountRow,
@@ -28,6 +29,18 @@ import {
 import { useSettings } from "@/lib/settings";
 import { OverviewCharts } from "@/components/OverviewCharts";
 import { IvyColorBadge, IvyIcon } from "@/components/IvyIcon";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { EmptyState } from "@/components/layout/EmptyState";
+import { cn } from "@/lib/utils";
 
 interface Props {
   accounts: AccountRow[];
@@ -78,217 +91,238 @@ export function OverviewView({
     .slice(0, 15);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 animate-in fade-in-0 duration-200">
       {/* KPI Cards */}
       <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div
-          className="rounded-2xl p-5 text-white shadow-md"
-          style={{
-            background: "linear-gradient(135deg, #5C3DF5 0%, #7B62F5 100%)",
-          }}
-        >
-          <div className="flex items-center justify-between text-white/80 text-xs mb-2">
-            <span>Số dư khả dụng</span>
-            <Wallet className="h-4 w-4 text-white" />
-          </div>
-          <div className="text-2xl font-bold tracking-tight tabular-nums">
-            {formatDisplayAmount(availableBalance, defaultCurrency, hideBalance)}
-          </div>
-          <p className="text-xs text-white/80 mt-1">
-            Tổng tài sản:{" "}
-            <span className="text-white font-semibold">
-              {formatDisplayAmount(totalNetWorth, defaultCurrency, hideBalance)}
-            </span>
-          </p>
-        </div>
+        <Card className="border-primary/30 bg-gradient-to-br from-primary to-primary/80 text-primary-foreground shadow-md">
+          <CardContent className="p-5">
+            <div className="flex items-center justify-between text-primary-foreground/80 text-xs mb-2">
+              <span>Số dư khả dụng</span>
+              <Wallet className="size-4 text-primary-foreground" />
+            </div>
+            <div className="font-mono text-2xl font-bold tracking-tight tabular-nums">
+              {formatDisplayAmount(availableBalance, defaultCurrency, hideBalance)}
+            </div>
+            <p className="text-xs text-primary-foreground/80 mt-1.5">
+              Tổng tài sản:{" "}
+              <span className="font-mono text-primary-foreground font-semibold tabular-nums">
+                {formatDisplayAmount(totalNetWorth, defaultCurrency, hideBalance)}
+              </span>
+            </p>
+          </CardContent>
+        </Card>
 
-        <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5">
-          <div className="flex items-center justify-between text-[var(--text-muted)] text-xs mb-2">
-            <span>Tiết kiệm & Tích lũy</span>
-            <PiggyBank className="h-4 w-4 text-[#3193F5]" />
-          </div>
-          <div className="text-2xl font-bold tracking-tight tabular-nums text-[#3193F5]">
-            {formatDisplayAmount(savingBalance, defaultCurrency, hideBalance)}
-          </div>
-          <p className="text-xs text-[var(--text-muted)] mt-1">
-            {accountsWithBalance.filter((a) => !a.include_in_balance).length} ví tiết kiệm
-          </p>
-        </div>
+        <Card>
+          <CardContent className="p-5">
+            <div className="flex items-center justify-between text-muted-foreground text-xs mb-2">
+              <span>Tiết kiệm &amp; Tích lũy</span>
+              <PiggyBank className="size-4 text-saving" />
+            </div>
+            <div className="font-mono text-2xl font-bold tracking-tight tabular-nums text-saving">
+              {formatDisplayAmount(savingBalance, defaultCurrency, hideBalance)}
+            </div>
+            <p className="text-xs text-muted-foreground mt-1.5">
+              {accountsWithBalance.filter((a) => !a.include_in_balance).length} ví tiết kiệm
+            </p>
+          </CardContent>
+        </Card>
 
-        <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5">
-          <div className="flex items-center justify-between text-[var(--text-muted)] text-xs mb-2">
-            <span>Thu nhập ({activeMonthLabel})</span>
-            <TrendingUp className="h-4 w-4 text-[#12B880]" />
-          </div>
-          <div className="text-2xl font-bold tracking-tight tabular-nums text-[#12B880]">
-            {hideBalance || hideIncome
-              ? HIDDEN_AMOUNT_MASK
-              : `+${formatDisplayAmount(monthly.income, defaultCurrency, false)}`}
-          </div>
-          <p className="text-xs text-[var(--text-muted)] mt-1">
-            Tỷ lệ tiết kiệm:{" "}
-            <span className="text-[var(--text-primary)] font-semibold">
-              {hideIncome ? HIDDEN_AMOUNT_MASK : `${monthly.savingsRate}%`}
-            </span>
-          </p>
-        </div>
-
-        <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5">
-          <div className="flex items-center justify-between text-[var(--text-muted)] text-xs mb-2">
-            <span>Chi tiêu ({activeMonthLabel})</span>
-            <TrendingDown className="h-4 w-4 text-[#F53D3D]" />
-          </div>
-          <div className="text-2xl font-bold tracking-tight tabular-nums text-[#F53D3D]">
-            {hideBalance
-              ? HIDDEN_AMOUNT_MASK
-              : `-${formatDisplayAmount(monthly.expense, defaultCurrency, false)}`}
-          </div>
-          <p className="text-xs text-[var(--text-muted)] mt-1">
-            Dòng tiền ròng:{" "}
-            <span
-              className={
-                monthly.net >= 0
-                  ? "text-[#12B880] font-semibold"
-                  : "text-[#F53D3D] font-semibold"
-              }
-            >
+        <Card>
+          <CardContent className="p-5">
+            <div className="flex items-center justify-between text-muted-foreground text-xs mb-2">
+              <span>Thu nhập ({activeMonthLabel})</span>
+              <TrendingUp className="size-4 text-income" />
+            </div>
+            <div className="font-mono text-2xl font-bold tracking-tight tabular-nums text-income">
               {hideBalance || hideIncome
                 ? HIDDEN_AMOUNT_MASK
-                : `${monthly.net >= 0 ? "+" : ""}${formatDisplayAmount(
-                    monthly.net,
-                    defaultCurrency,
-                    false
-                  )}`}
-            </span>
-          </p>
-        </div>
+                : `+${formatDisplayAmount(monthly.income, defaultCurrency, false)}`}
+            </div>
+            <p className="text-xs text-muted-foreground mt-1.5">
+              Tỷ lệ tiết kiệm:{" "}
+              <span className="font-mono text-foreground font-semibold tabular-nums">
+                {hideIncome ? HIDDEN_AMOUNT_MASK : `${monthly.savingsRate}%`}
+              </span>
+            </p>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardContent className="p-5">
+            <div className="flex items-center justify-between text-muted-foreground text-xs mb-2">
+              <span>Chi tiêu ({activeMonthLabel})</span>
+              <TrendingDown className="size-4 text-expense" />
+            </div>
+            <div className="font-mono text-2xl font-bold tracking-tight tabular-nums text-expense">
+              {hideBalance
+                ? HIDDEN_AMOUNT_MASK
+                : `-${formatDisplayAmount(monthly.expense, defaultCurrency, false)}`}
+            </div>
+            <p className="text-xs text-muted-foreground mt-1.5">
+              Dòng tiền ròng:{" "}
+              <span
+                className={cn(
+                  "font-mono font-semibold tabular-nums",
+                  monthly.net >= 0 ? "text-income" : "text-expense"
+                )}
+              >
+                {hideBalance || hideIncome
+                  ? HIDDEN_AMOUNT_MASK
+                  : `${monthly.net >= 0 ? "+" : ""}${formatDisplayAmount(
+                      monthly.net,
+                      defaultCurrency,
+                      false
+                    )}`}
+              </span>
+            </p>
+          </CardContent>
+        </Card>
       </section>
 
-      {/* Accounts (Ivy-styled colored cards) & Budgets */}
+      {/* Accounts (Ivy-styled dynamic ARGB cards) & Budgets */}
       <section className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="lg:col-span-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5">
-          <h2 className="text-base font-bold text-[var(--text-primary)] mb-4">
-            Danh sách Tài khoản ({accountsWithBalance.length})
-          </h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3.5">
-            {accountsWithBalance.map((acc) => {
-              const hex = argbIntToHex(acc.color);
-              const fg = getContrastColor(hex);
-              return (
-                <div
-                  key={acc.id}
-                  className="rounded-2xl p-4 flex flex-col justify-between gap-3 shadow-sm transition hover:scale-[1.01]"
-                  style={{
-                    backgroundColor: hex,
-                    color: fg,
-                  }}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <span
-                        className="h-8 w-8 rounded-xl flex items-center justify-center shrink-0"
-                        style={{
-                          backgroundColor:
-                            fg === "#FAFAFC"
-                              ? "rgba(255,255,255,0.18)"
-                              : "rgba(9,9,10,0.12)",
-                        }}
-                      >
-                        <IvyIcon
-                          name={acc.icon}
-                          className="h-5 w-5"
-                          fallback="account"
-                        />
-                      </span>
-                      <span className="text-sm font-bold truncate">
-                        {acc.name}
-                      </span>
-                    </div>
-                    {!acc.include_in_balance && (
-                      <span
-                        className="rounded-full px-2 py-0.5 text-[10px] font-semibold shrink-0"
-                        style={{
-                          backgroundColor:
-                            fg === "#FAFAFC"
-                              ? "rgba(255,255,255,0.22)"
-                              : "rgba(9,9,10,0.14)",
-                        }}
-                      >
-                        Saving
-                      </span>
-                    )}
-                  </div>
-                  <div className="text-lg font-extrabold tabular-nums">
-                    {formatDisplayAmount(
-                      acc.balance,
-                      acc.currency || defaultCurrency,
-                      hideBalance
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-
-        <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5">
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="text-base font-bold text-[var(--text-primary)]">
-              Ngân sách
-            </h2>
-            <Target className="h-4 w-4 text-[#F57A3D]" />
-          </div>
-          {budgetsProgress.length === 0 ? (
-            <p className="text-sm text-[var(--text-muted)]">Chưa có ngân sách nào.</p>
-          ) : (
-            <div className="space-y-4">
-              {budgetsProgress.map(({ budget, spent, percent }) => {
-                const over = percent > 100;
-                return (
-                  <div key={budget.id} className="space-y-2">
-                    <div className="flex items-center justify-between text-sm">
-                      <span className="font-semibold text-[var(--text-primary)]">
-                        {budget.name}
-                      </span>
-                      <span
-                        className={
-                          over
-                            ? "text-[#F53D3D] font-bold"
-                            : "text-[#12B880] font-bold"
-                        }
-                      >
-                        {percent}%
-                      </span>
-                    </div>
-                    <div className="h-2.5 w-full rounded-full bg-[var(--bg-surface-variant)] overflow-hidden">
-                      <div
-                        className="h-full rounded-full transition-all"
-                        style={{
-                          width: `${Math.min(100, percent)}%`,
-                          backgroundColor: over ? "#F53D3D" : "#12B880",
-                        }}
-                      />
-                    </div>
-                    <div className="flex items-center justify-between text-xs text-[var(--text-muted)] tabular-nums">
-                      <span>
-                        Đã chi:{" "}
-                        {formatDisplayAmount(spent, defaultCurrency, hideBalance)}
-                      </span>
-                      <span>
-                        Hạn mức:{" "}
+        <Card className="lg:col-span-2">
+          <CardHeader className="pb-4">
+            <CardTitle>
+              Danh sách Tài khoản ({accountsWithBalance.length})
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            {accountsWithBalance.length === 0 ? (
+              <EmptyState
+                icon={Wallet}
+                title="Chưa có tài khoản nào"
+                description="Tạo tài khoản trong mục Quản lý để bắt đầu theo dõi số dư."
+                className="py-8"
+              />
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3.5">
+                {accountsWithBalance.map((acc) => {
+                  const hex = argbIntToHex(acc.color);
+                  const fg = getContrastColor(hex);
+                  return (
+                    <div
+                      key={acc.id}
+                      className="rounded-2xl p-4 flex flex-col justify-between gap-3 shadow-xs transition-transform duration-150 hover:-translate-y-0.5"
+                      style={{
+                        backgroundColor: hex,
+                        color: fg,
+                      }}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span
+                            className="size-8 rounded-xl flex items-center justify-center shrink-0"
+                            style={{
+                              backgroundColor:
+                                fg === "#FAFAFC"
+                                  ? "rgba(255,255,255,0.18)"
+                                  : "rgba(9,9,10,0.12)",
+                            }}
+                          >
+                            <IvyIcon
+                              name={acc.icon}
+                              className="size-5"
+                              fallback="account"
+                            />
+                          </span>
+                          <span className="text-sm font-bold truncate">
+                            {acc.name}
+                          </span>
+                        </div>
+                        {!acc.include_in_balance && (
+                          <span
+                            className="rounded-full px-2 py-0.5 text-[10px] font-semibold shrink-0"
+                            style={{
+                              backgroundColor:
+                                fg === "#FAFAFC"
+                                  ? "rgba(255,255,255,0.22)"
+                                  : "rgba(9,9,10,0.14)",
+                            }}
+                          >
+                            Saving
+                          </span>
+                        )}
+                      </div>
+                      <div className="font-mono text-lg font-extrabold tabular-nums">
                         {formatDisplayAmount(
-                          Number(budget.amount),
-                          defaultCurrency,
+                          acc.balance,
+                          acc.currency || defaultCurrency,
                           hideBalance
                         )}
-                      </span>
+                      </div>
                     </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </div>
+                  );
+                })}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="flex-row items-center justify-between pb-4">
+            <CardTitle>Ngân sách</CardTitle>
+            <Target className="size-4 text-warning" />
+          </CardHeader>
+          <CardContent>
+            {budgetsProgress.length === 0 ? (
+              <EmptyState
+                icon={Target}
+                title="Chưa có ngân sách"
+                description="Thiết lập hạn mức chi tiêu theo tháng trong mục Quản lý."
+                className="py-8"
+              />
+            ) : (
+              <div className="space-y-4">
+                {budgetsProgress.map(({ budget, spent, percent }) => {
+                  const over = percent > 100;
+                  return (
+                    <div key={budget.id} className="space-y-2">
+                      <div className="flex items-center justify-between text-sm">
+                        <span className="font-semibold text-foreground truncate pr-2">
+                          {budget.name}
+                        </span>
+                        <span
+                          className={cn(
+                            "font-mono font-bold tabular-nums shrink-0",
+                            over ? "text-expense" : "text-income"
+                          )}
+                        >
+                          {percent}%
+                        </span>
+                      </div>
+                      <div className="h-2.5 w-full rounded-full bg-secondary overflow-hidden">
+                        <div
+                          className={cn(
+                            "h-full rounded-full transition-all duration-300",
+                            over ? "bg-expense" : "bg-income"
+                          )}
+                          style={{
+                            width: `${Math.min(100, percent)}%`,
+                          }}
+                        />
+                      </div>
+                      <div className="flex items-center justify-between text-xs text-muted-foreground font-mono tabular-nums">
+                        <span>
+                          Đã chi:{" "}
+                          {formatDisplayAmount(spent, defaultCurrency, hideBalance)}
+                        </span>
+                        <span>
+                          Hạn mức:{" "}
+                          {formatDisplayAmount(
+                            Number(budget.amount),
+                            defaultCurrency,
+                            hideBalance
+                          )}
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </CardContent>
+        </Card>
       </section>
 
       {/* Charts */}
@@ -299,123 +333,133 @@ export function OverviewView({
       />
 
       {/* Recent Transactions */}
-      <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5">
-        <div className="flex items-center justify-between mb-4">
-          <h2 className="text-base font-bold text-[var(--text-primary)]">
-            Giao dịch gần đây (15 mới nhất)
-          </h2>
-          <button
+      <Card>
+        <CardHeader className="flex-row items-center justify-between gap-4 pb-4">
+          <CardTitle>Giao dịch gần đây (15 mới nhất)</CardTitle>
+          <Button
             type="button"
+            variant="link"
+            size="sm"
             onClick={onNavigateTransactions}
-            className="inline-flex items-center gap-1 text-xs font-semibold text-[#5C3DF5] dark:text-[#9987F5] hover:underline cursor-pointer"
+            className="h-auto p-0 text-xs"
           >
-            Xem tất cả & Thêm giao dịch
-            <ArrowRight className="h-3.5 w-3.5" />
-          </button>
-        </div>
+            Xem tất cả &amp; Thêm giao dịch
+            <ArrowRight className="size-3.5" />
+          </Button>
+        </CardHeader>
 
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b border-[var(--border-subtle)] text-left text-xs text-[var(--text-muted)]">
-                <th className="pb-3 font-medium">Thời gian</th>
-                <th className="pb-3 font-medium">Nội dung</th>
-                <th className="pb-3 font-medium">Danh mục</th>
-                <th className="pb-3 font-medium">Tài khoản</th>
-                <th className="pb-3 font-medium text-right">Số tiền</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[var(--border-subtle)]">
-              {recentTransactions.map((tx) => {
-                const acc = accountMap.get(tx.account_id);
-                const toAcc = tx.to_account_id
-                  ? accountMap.get(tx.to_account_id)
-                  : undefined;
-                const cat = tx.category_id
-                  ? categoryMap.get(tx.category_id)
-                  : undefined;
-                const amt = Number(tx.amount) || 0;
+        <CardContent>
+          {recentTransactions.length === 0 ? (
+            <EmptyState
+              icon={ReceiptText}
+              title="Chưa có giao dịch nào"
+              description="Nhấn phím N hoặc nút Thêm giao dịch ở thanh bên để ghi chép khoản đầu tiên."
+              className="py-10"
+            />
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow className="hover:bg-transparent">
+                  <TableHead className="pl-0">Thời gian</TableHead>
+                  <TableHead>Nội dung</TableHead>
+                  <TableHead>Danh mục</TableHead>
+                  <TableHead>Tài khoản</TableHead>
+                  <TableHead className="pr-0 text-right">Số tiền</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {recentTransactions.map((tx) => {
+                  const acc = accountMap.get(tx.account_id);
+                  const toAcc = tx.to_account_id
+                    ? accountMap.get(tx.to_account_id)
+                    : undefined;
+                  const cat = tx.category_id
+                    ? categoryMap.get(tx.category_id)
+                    : undefined;
+                  const amt = Number(tx.amount) || 0;
 
-                return (
-                  <tr
-                    key={tx.id}
-                    onClick={() => onEditTransaction(tx)}
-                    className="hover:bg-[var(--bg-surface-variant)]/60 transition cursor-pointer"
-                  >
-                    <td className="py-3 pr-4 text-xs text-[var(--text-muted)] whitespace-nowrap">
-                      {formatDateTimeVi(tx.date_time)}
-                    </td>
-                    <td className="py-3 pr-4">
-                      <div className="flex items-center gap-2">
-                        {tx.type === "INCOME" && (
-                          <ArrowDownRight className="h-4 w-4 text-[#12B880] shrink-0" />
-                        )}
-                        {tx.type === "EXPENSE" && (
-                          <ArrowUpRight className="h-4 w-4 text-[#F53D3D] shrink-0" />
-                        )}
-                        {tx.type === "TRANSFER" && (
-                          <ArrowLeftRight className="h-4 w-4 text-[#3193F5] shrink-0" />
-                        )}
-                        <span className="font-semibold text-[var(--text-primary)]">
-                          {tx.title || cat?.name || tx.type}
-                        </span>
-                      </div>
-                      {tx.description && (
-                        <p className="text-xs text-[var(--text-muted)] mt-0.5 line-clamp-1">
-                          {tx.description}
-                        </p>
-                      )}
-                    </td>
-                    <td className="py-3 pr-4">
-                      {cat ? (
-                        <span className="inline-flex items-center gap-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-variant)] pl-1 pr-2.5 py-0.5 text-xs font-medium text-[var(--text-primary)]">
-                          <IvyColorBadge
-                            colorHex={argbIntToHex(cat.color)}
-                            icon={cat.icon}
-                            size="sm"
-                            fallback="category"
-                          />
-                          {cat.name}
-                        </span>
-                      ) : (
-                        <span className="text-xs text-[var(--text-muted)]">—</span>
-                      )}
-                    </td>
-                    <td className="py-3 pr-4 text-xs text-[var(--text-secondary)] whitespace-nowrap">
-                      {tx.type === "TRANSFER"
-                        ? `${acc?.name ?? "?"} → ${toAcc?.name ?? "?"}`
-                        : acc?.name ?? "?"}
-                    </td>
-                    <td
-                      className={`py-3 text-right font-bold tabular-nums whitespace-nowrap ${
-                        tx.type === "INCOME"
-                          ? "text-[#12B880]"
-                          : tx.type === "EXPENSE"
-                            ? "text-[#F53D3D]"
-                            : "text-[#3193F5]"
-                      }`}
+                  return (
+                    <TableRow
+                      key={tx.id}
+                      onClick={() => onEditTransaction(tx)}
+                      className="cursor-pointer"
                     >
-                      {hideBalance
-                        ? HIDDEN_AMOUNT_MASK
-                        : `${
-                            tx.type === "INCOME"
-                              ? "+"
-                              : tx.type === "EXPENSE"
-                                ? "-"
-                                : ""
-                          }${formatDisplayAmount(
-                            amt,
-                            acc?.currency || defaultCurrency,
-                            false
-                          )}`}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      </section>
+                      <TableCell className="pl-0 text-xs text-muted-foreground whitespace-nowrap">
+                        {formatDateTimeVi(tx.date_time)}
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex items-center gap-2">
+                          {tx.type === "INCOME" && (
+                            <ArrowDownRight className="size-4 text-income shrink-0" />
+                          )}
+                          {tx.type === "EXPENSE" && (
+                            <ArrowUpRight className="size-4 text-expense shrink-0" />
+                          )}
+                          {tx.type === "TRANSFER" && (
+                            <ArrowLeftRight className="size-4 text-transfer shrink-0" />
+                          )}
+                          <span className="font-semibold text-foreground">
+                            {tx.title || cat?.name || tx.type}
+                          </span>
+                        </div>
+                        {tx.description && (
+                          <p className="text-xs text-muted-foreground mt-0.5 line-clamp-1">
+                            {tx.description}
+                          </p>
+                        )}
+                      </TableCell>
+                      <TableCell>
+                        {cat ? (
+                          <span className="inline-flex items-center gap-2 rounded-full border border-border bg-secondary pl-1 pr-2.5 py-0.5 text-xs font-medium text-foreground">
+                            <IvyColorBadge
+                              colorHex={argbIntToHex(cat.color)}
+                              icon={cat.icon}
+                              size="sm"
+                              fallback="category"
+                            />
+                            {cat.name}
+                          </span>
+                        ) : (
+                          <span className="text-xs text-muted-foreground">—</span>
+                        )}
+                      </TableCell>
+                      <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
+                        {tx.type === "TRANSFER"
+                          ? `${acc?.name ?? "?"} → ${toAcc?.name ?? "?"}`
+                          : acc?.name ?? "?"}
+                      </TableCell>
+                      <TableCell
+                        className={cn(
+                          "pr-0 text-right font-mono font-bold tabular-nums whitespace-nowrap",
+                          tx.type === "INCOME"
+                            ? "text-income"
+                            : tx.type === "EXPENSE"
+                              ? "text-expense"
+                              : "text-transfer"
+                        )}
+                      >
+                        {hideBalance
+                          ? HIDDEN_AMOUNT_MASK
+                          : `${
+                              tx.type === "INCOME"
+                                ? "+"
+                                : tx.type === "EXPENSE"
+                                  ? "-"
+                                  : ""
+                            }${formatDisplayAmount(
+                              amt,
+                              acc?.currency || defaultCurrency,
+                              false
+                            )}`}
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          )}
+        </CardContent>
+      </Card>
     </div>
   );
 }

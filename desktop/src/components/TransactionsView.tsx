@@ -9,6 +9,7 @@ import {
   Pencil,
   ChevronLeft,
   ChevronRight,
+  ReceiptText,
 } from "lucide-react";
 import type {
   AccountRow,
@@ -28,6 +29,27 @@ import {
 } from "@/lib/format";
 import { useSettings } from "@/lib/settings";
 import { IvyColorBadge } from "@/components/IvyIcon";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { EmptyState } from "@/components/layout/EmptyState";
+import { cn } from "@/lib/utils";
 
 interface Props {
   transactions: TransactionRow[];
@@ -181,378 +203,440 @@ export function TransactionsView({
     tagFilter !== "ALL";
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-5 animate-in fade-in-0 duration-200">
       {/* Top Action Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-bold tracking-tight text-[var(--text-primary)]">
-            Quản lý Giao dịch
-          </h1>
-          <p className="text-xs text-[var(--text-muted)]">
-            Tìm kiếm, lọc và thêm/sửa/xóa mềm đồng bộ trực tiếp Supabase (phím tắt{" "}
-            <kbd className="rounded bg-[var(--bg-surface-variant)] border border-[var(--border-subtle)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--text-primary)]">
+          <h2 className="text-lg font-bold tracking-tight text-foreground">
+            Danh sách Giao dịch
+          </h2>
+          <p className="text-xs text-muted-foreground">
+            Tìm kiếm, lọc đa tiêu chí và chỉnh sửa trực tiếp (nhấn phím{" "}
+            <kbd className="rounded-md bg-secondary border border-border px-1.5 py-0.5 font-mono text-[10px] font-semibold text-foreground">
               N
             </kbd>{" "}
             để thêm nhanh)
           </p>
         </div>
 
-        <button
+        <Button
           type="button"
+          variant="income"
           onClick={onAddTransaction}
-          className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#12B880] hover:bg-[#10A372] px-4 py-2.5 text-sm font-bold text-white transition cursor-pointer shrink-0 shadow-sm"
+          className="shrink-0"
         >
-          <Plus className="h-4 w-4" />
+          <Plus className="size-4" />
           Thêm giao dịch
-        </button>
+        </Button>
       </div>
 
       {/* Filters Panel */}
-      <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 space-y-3">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
-          <div className="relative lg:col-span-2">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--text-muted)]" />
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => {
-                setSearch(e.target.value);
-                setPage(1);
-              }}
-              placeholder="Tìm tiêu đề, ghi chú, danh mục..."
-              className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] pl-9 pr-3 py-2 text-xs text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:border-[#5C3DF5] focus:outline-none"
-            />
-          </div>
-
-          <select
-            value={monthFilter}
-            onChange={(e) => {
-              setMonthFilter(e.target.value);
-              setPage(1);
-            }}
-            className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-2 text-xs text-[var(--text-primary)] focus:border-[#5C3DF5] focus:outline-none"
-          >
-            <option value="ALL">
-              {startDayOfMonth > 1 ? "Tất cả các kỳ" : "Tất cả các tháng"}
-            </option>
-            {monthOptions.map((m) => (
-              <option key={m} value={m}>
-                {formatFinancialPeriodLabel(m, startDayOfMonth)}
-              </option>
-            ))}
-          </select>
-
-          <select
-            value={typeFilter}
-            onChange={(e) => {
-              setTypeFilter(e.target.value);
-              setPage(1);
-            }}
-            className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-2 text-xs text-[var(--text-primary)] focus:border-[#5C3DF5] focus:outline-none"
-          >
-            <option value="ALL">Mọi loại GD</option>
-            <option value="EXPENSE">Chi tiêu</option>
-            <option value="INCOME">Thu nhập</option>
-            <option value="TRANSFER">Chuyển khoản</option>
-          </select>
-
-          <select
-            value={accountFilter}
-            onChange={(e) => {
-              setAccountFilter(e.target.value);
-              setPage(1);
-            }}
-            className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-2 text-xs text-[var(--text-primary)] focus:border-[#5C3DF5] focus:outline-none"
-          >
-            <option value="ALL">Tất cả tài khoản</option>
-            {accounts.map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.name}
-              </option>
-            ))}
-          </select>
-
-          <select
-            value={categoryFilter}
-            onChange={(e) => {
-              setCategoryFilter(e.target.value);
-              setPage(1);
-            }}
-            className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-2 text-xs text-[var(--text-primary)] focus:border-[#5C3DF5] focus:outline-none"
-          >
-            <option value="ALL">Tất cả danh mục</option>
-            <option value="NONE">Chưa phân loại</option>
-            {categories.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        {/* Tag pills + Reset + Filtered Summary */}
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[var(--border-subtle)]">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-[11px] text-[var(--text-muted)] mr-1">Tag:</span>
-            <button
-              type="button"
-              onClick={() => {
-                setTagFilter("ALL");
-                setPage(1);
-              }}
-              className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold border cursor-pointer ${
-                tagFilter === "ALL"
-                  ? "border-[#5C3DF5] bg-[#5C3DF5]/15 text-[#7B62F5] dark:text-[#9987F5]"
-                  : "border-[var(--border-subtle)] bg-[var(--bg-input)] text-[var(--text-muted)]"
-              }`}
-            >
-              Tất cả
-            </button>
-            {tags.map((t) => (
-              <button
-                key={t.id}
-                type="button"
-                onClick={() => {
-                  setTagFilter(tagFilter === t.id ? "ALL" : t.id);
+      <Card>
+        <CardContent className="p-4 space-y-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
+            <div className="relative lg:col-span-2">
+              <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
+              <Input
+                type="text"
+                value={search}
+                onChange={(e) => {
+                  setSearch(e.target.value);
                   setPage(1);
                 }}
-                className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold border cursor-pointer ${
-                  tagFilter === t.id
-                    ? "border-[#5C3DF5] bg-[#5C3DF5]/15 text-[#7B62F5] dark:text-[#9987F5]"
-                    : "border-[var(--border-subtle)] bg-[var(--bg-input)] text-[var(--text-muted)] hover:text-[var(--text-primary)]"
-                }`}
-              >
-                #{t.name}
-              </button>
-            ))}
+                placeholder="Tìm tiêu đề, ghi chú, danh mục..."
+                className="pl-9 text-xs"
+              />
+            </div>
 
-            {hasActiveFilter && (
+            <Select
+              value={monthFilter}
+              onValueChange={(v) => {
+                setMonthFilter(v);
+                setPage(1);
+              }}
+            >
+              <SelectTrigger className="text-xs">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ALL">
+                  {startDayOfMonth > 1 ? "Tất cả các kỳ" : "Tất cả các tháng"}
+                </SelectItem>
+                {monthOptions.map((m) => (
+                  <SelectItem key={m} value={m}>
+                    {formatFinancialPeriodLabel(m, startDayOfMonth)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+
+            <Select
+              value={typeFilter}
+              onValueChange={(v) => {
+                setTypeFilter(v);
+                setPage(1);
+              }}
+            >
+              <SelectTrigger className="text-xs">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ALL">Mọi loại GD</SelectItem>
+                <SelectItem value="EXPENSE">Chi tiêu</SelectItem>
+                <SelectItem value="INCOME">Thu nhập</SelectItem>
+                <SelectItem value="TRANSFER">Chuyển khoản</SelectItem>
+              </SelectContent>
+            </Select>
+
+            <Select
+              value={accountFilter}
+              onValueChange={(v) => {
+                setAccountFilter(v);
+                setPage(1);
+              }}
+            >
+              <SelectTrigger className="text-xs">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ALL">Tất cả tài khoản</SelectItem>
+                {accounts.map((a) => (
+                  <SelectItem key={a.id} value={a.id}>
+                    {a.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+
+            <Select
+              value={categoryFilter}
+              onValueChange={(v) => {
+                setCategoryFilter(v);
+                setPage(1);
+              }}
+            >
+              <SelectTrigger className="text-xs">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ALL">Tất cả danh mục</SelectItem>
+                <SelectItem value="NONE">Chưa phân loại</SelectItem>
+                {categories.map((c) => (
+                  <SelectItem key={c.id} value={c.id}>
+                    {c.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          {/* Tag pills + Reset + Filtered Summary */}
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-2.5 border-t border-border">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-[11px] text-muted-foreground mr-1">Tag:</span>
               <button
                 type="button"
-                onClick={resetFilters}
-                className="ml-2 inline-flex items-center gap-1 text-[11px] font-semibold text-[#F57A3D] hover:underline cursor-pointer"
+                onClick={() => {
+                  setTagFilter("ALL");
+                  setPage(1);
+                }}
+                className={cn(
+                  "rounded-full px-2.5 py-0.5 text-[11px] font-semibold border transition-colors cursor-pointer",
+                  tagFilter === "ALL"
+                    ? "border-primary bg-primary/15 text-primary"
+                    : "border-border bg-secondary/60 text-muted-foreground hover:text-foreground"
+                )}
               >
-                <RotateCcw className="h-3 w-3" />
-                Xóa lọc
+                Tất cả
               </button>
-            )}
-          </div>
+              {tags.map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => {
+                    setTagFilter(tagFilter === t.id ? "ALL" : t.id);
+                    setPage(1);
+                  }}
+                  className={cn(
+                    "rounded-full px-2.5 py-0.5 text-[11px] font-semibold border transition-colors cursor-pointer",
+                    tagFilter === t.id
+                      ? "border-primary bg-primary/15 text-primary"
+                      : "border-border bg-secondary/60 text-muted-foreground hover:text-foreground"
+                  )}
+                >
+                  #{t.name}
+                </button>
+              ))}
 
-          <div className="flex flex-wrap items-center gap-4 text-xs tabular-nums">
-            <span className="text-[var(--text-muted)]">
-              Khớp:{" "}
-              <strong className="text-[var(--text-primary)]">
-                {filtered.length.toLocaleString("vi-VN")}
-              </strong>
-            </span>
-            <span className="text-[#12B880] font-semibold">
-              Thu:{" "}
-              {hideBalance || hideIncome
-                ? HIDDEN_AMOUNT_MASK
-                : `+${formatDisplayAmount(
-                    summary.income,
-                    defaultCurrency,
-                    false
-                  )}`}
-            </span>
-            <span className="text-[#F53D3D] font-semibold">
-              Chi:{" "}
-              {hideBalance
-                ? HIDDEN_AMOUNT_MASK
-                : `-${formatDisplayAmount(
-                    summary.expense,
-                    defaultCurrency,
-                    false
-                  )}`}
-            </span>
-            <span
-              className={
-                summary.net >= 0
-                  ? "text-[#12B880] font-bold"
-                  : "text-[#F53D3D] font-bold"
-              }
-            >
-              Ròng:{" "}
-              {hideBalance || hideIncome
-                ? HIDDEN_AMOUNT_MASK
-                : `${summary.net >= 0 ? "+" : ""}${formatDisplayAmount(
-                    summary.net,
-                    defaultCurrency,
-                    false
-                  )}`}
-            </span>
+              {hasActiveFilter && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={resetFilters}
+                  className="h-6 px-2 text-[11px] text-warning hover:text-warning"
+                >
+                  <RotateCcw className="size-3" />
+                  Xóa lọc
+                </Button>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-4 text-xs font-mono tabular-nums">
+              <span className="text-muted-foreground font-sans">
+                Khớp:{" "}
+                <strong className="font-mono text-foreground">
+                  {filtered.length.toLocaleString("vi-VN")}
+                </strong>
+              </span>
+              <span className="text-income font-semibold">
+                Thu:{" "}
+                {hideBalance || hideIncome
+                  ? HIDDEN_AMOUNT_MASK
+                  : `+${formatDisplayAmount(
+                      summary.income,
+                      defaultCurrency,
+                      false
+                    )}`}
+              </span>
+              <span className="text-expense font-semibold">
+                Chi:{" "}
+                {hideBalance
+                  ? HIDDEN_AMOUNT_MASK
+                  : `-${formatDisplayAmount(
+                      summary.expense,
+                      defaultCurrency,
+                      false
+                    )}`}
+              </span>
+              <span
+                className={cn(
+                  "font-bold",
+                  summary.net >= 0 ? "text-income" : "text-expense"
+                )}
+              >
+                Ròng:{" "}
+                {hideBalance || hideIncome
+                  ? HIDDEN_AMOUNT_MASK
+                  : `${summary.net >= 0 ? "+" : ""}${formatDisplayAmount(
+                      summary.net,
+                      defaultCurrency,
+                      false
+                    )}`}
+              </span>
+            </div>
           </div>
-        </div>
-      </div>
+        </CardContent>
+      </Card>
 
       {/* Transactions Table */}
-      <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b border-[var(--border-subtle)] bg-[var(--bg-surface-variant)]/60 text-left text-xs text-[var(--text-muted)]">
-                <th className="py-3 pl-4 pr-3 font-medium">Thời gian</th>
-                <th className="py-3 px-3 font-medium">Nội dung</th>
-                <th className="py-3 px-3 font-medium">Danh mục</th>
-                <th className="py-3 px-3 font-medium">Tài khoản</th>
-                <th className="py-3 px-3 font-medium text-right">Số tiền</th>
-                <th className="py-3 pl-3 pr-4 font-medium text-right">Thao tác</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[var(--border-subtle)]">
-              {pageItems.length === 0 ? (
-                <tr>
-                  <td
-                    colSpan={6}
-                    className="py-12 text-center text-sm text-[var(--text-muted)]"
+      <Card className="overflow-hidden">
+        {pageItems.length === 0 ? (
+          <div className="p-6">
+            <EmptyState
+              icon={ReceiptText}
+              title={
+                hasActiveFilter
+                  ? "Không tìm thấy giao dịch khớp bộ lọc"
+                  : "Chưa có giao dịch nào"
+              }
+              description={
+                hasActiveFilter
+                  ? "Thử điều chỉnh từ khóa tìm kiếm hoặc đặt lại các bộ lọc đang chọn."
+                  : "Bắt đầu ghi lại thu chi để theo dõi dòng tiền của bạn."
+              }
+              action={
+                hasActiveFilter ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={resetFilters}
                   >
-                    Không tìm thấy giao dịch nào khớp bộ lọc.
-                  </td>
-                </tr>
-              ) : (
-                pageItems.map((tx) => {
-                  const acc = accountMap.get(tx.account_id);
-                  const toAcc = tx.to_account_id
-                    ? accountMap.get(tx.to_account_id)
-                    : undefined;
-                  const cat = tx.category_id
-                    ? categoryMap.get(tx.category_id)
-                    : undefined;
-                  const txTags = (txTagsMap[tx.id] ?? [])
-                    .map((tid) => tagMap.get(tid))
-                    .filter((t): t is TagRow => Boolean(t));
-                  const amt = Number(tx.amount) || 0;
+                    <RotateCcw className="size-3.5" />
+                    Xóa bộ lọc
+                  </Button>
+                ) : (
+                  <Button
+                    type="button"
+                    variant="income"
+                    size="sm"
+                    onClick={onAddTransaction}
+                  >
+                    <Plus className="size-3.5" />
+                    Thêm giao dịch đầu tiên
+                  </Button>
+                )
+              }
+            />
+          </div>
+        ) : (
+          <Table>
+            <TableHeader>
+              <TableRow className="bg-secondary/50 hover:bg-secondary/50">
+                <TableHead className="pl-4">Thời gian</TableHead>
+                <TableHead>Nội dung</TableHead>
+                <TableHead>Danh mục</TableHead>
+                <TableHead>Tài khoản</TableHead>
+                <TableHead className="text-right">Số tiền</TableHead>
+                <TableHead className="pr-4 text-right">Thao tác</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {pageItems.map((tx) => {
+                const acc = accountMap.get(tx.account_id);
+                const toAcc = tx.to_account_id
+                  ? accountMap.get(tx.to_account_id)
+                  : undefined;
+                const cat = tx.category_id
+                  ? categoryMap.get(tx.category_id)
+                  : undefined;
+                const txTags = (txTagsMap[tx.id] ?? [])
+                  .map((tid) => tagMap.get(tid))
+                  .filter((t): t is TagRow => Boolean(t));
+                const amt = Number(tx.amount) || 0;
 
-                  return (
-                    <tr
-                      key={tx.id}
-                      className="hover:bg-[var(--bg-surface-variant)]/50 transition"
-                    >
-                      <td className="py-3 pl-4 pr-3 text-xs text-[var(--text-muted)] whitespace-nowrap">
-                        {formatDateTimeVi(tx.date_time)}
-                      </td>
-                      <td className="py-3 px-3">
-                        <div className="flex items-center gap-2">
-                          {tx.type === "INCOME" && (
-                            <ArrowDownRight className="h-4 w-4 text-[#12B880] shrink-0" />
-                          )}
-                          {tx.type === "EXPENSE" && (
-                            <ArrowUpRight className="h-4 w-4 text-[#F53D3D] shrink-0" />
-                          )}
-                          {tx.type === "TRANSFER" && (
-                            <ArrowLeftRight className="h-4 w-4 text-[#3193F5] shrink-0" />
-                          )}
-                          <span className="font-semibold text-[var(--text-primary)]">
-                            {tx.title || cat?.name || tx.type}
-                          </span>
+                return (
+                  <TableRow
+                    key={tx.id}
+                    onClick={() => onEditTransaction(tx)}
+                    className="cursor-pointer"
+                  >
+                    <TableCell className="pl-4 text-xs text-muted-foreground whitespace-nowrap">
+                      {formatDateTimeVi(tx.date_time)}
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex items-center gap-2">
+                        {tx.type === "INCOME" && (
+                          <ArrowDownRight className="size-4 text-income shrink-0" />
+                        )}
+                        {tx.type === "EXPENSE" && (
+                          <ArrowUpRight className="size-4 text-expense shrink-0" />
+                        )}
+                        {tx.type === "TRANSFER" && (
+                          <ArrowLeftRight className="size-4 text-transfer shrink-0" />
+                        )}
+                        <span className="font-semibold text-foreground">
+                          {tx.title || cat?.name || tx.type}
+                        </span>
+                      </div>
+                      {tx.description && (
+                        <p className="text-xs text-muted-foreground mt-0.5 line-clamp-1">
+                          {tx.description}
+                        </p>
+                      )}
+                      {txTags.length > 0 && (
+                        <div className="flex flex-wrap gap-1 mt-1">
+                          {txTags.map((t) => (
+                            <Badge
+                              key={t.id}
+                              variant="default"
+                              className="rounded-md px-1.5 py-0 text-[10px]"
+                            >
+                              #{t.name}
+                            </Badge>
+                          ))}
                         </div>
-                        {tx.description && (
-                          <p className="text-xs text-[var(--text-muted)] mt-0.5 line-clamp-1">
-                            {tx.description}
-                          </p>
-                        )}
-                        {txTags.length > 0 && (
-                          <div className="flex flex-wrap gap-1 mt-1">
-                            {txTags.map((t) => (
-                              <span
-                                key={t.id}
-                                className="rounded-md bg-[#5C3DF5]/15 px-1.5 py-0.5 text-[10px] font-semibold text-[#7B62F5] dark:text-[#9987F5]"
-                              >
-                                #{t.name}
-                              </span>
-                            ))}
-                          </div>
-                        )}
-                      </td>
-                      <td className="py-3 px-3">
-                        {cat ? (
-                          <span className="inline-flex items-center gap-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-variant)] pl-1 pr-2.5 py-0.5 text-xs font-medium text-[var(--text-primary)] whitespace-nowrap">
-                            <IvyColorBadge
-                              colorHex={argbIntToHex(cat.color)}
-                              icon={cat.icon}
-                              size="sm"
-                              fallback="category"
-                            />
-                            {cat.name}
-                          </span>
-                        ) : (
-                          <span className="text-xs text-[var(--text-muted)]">—</span>
-                        )}
-                      </td>
-                      <td className="py-3 px-3 text-xs text-[var(--text-secondary)] whitespace-nowrap">
-                        {tx.type === "TRANSFER"
-                          ? `${acc?.name ?? "?"} → ${toAcc?.name ?? "?"}`
-                          : acc?.name ?? "?"}
-                      </td>
-                      <td
-                        className={`py-3 px-3 text-right font-bold tabular-nums whitespace-nowrap ${
-                          tx.type === "INCOME"
-                            ? "text-[#12B880]"
-                            : tx.type === "EXPENSE"
-                              ? "text-[#F53D3D]"
-                              : "text-[#3193F5]"
-                        }`}
+                      )}
+                    </TableCell>
+                    <TableCell>
+                      {cat ? (
+                        <span className="inline-flex items-center gap-2 rounded-full border border-border bg-secondary pl-1 pr-2.5 py-0.5 text-xs font-medium text-foreground whitespace-nowrap">
+                          <IvyColorBadge
+                            colorHex={argbIntToHex(cat.color)}
+                            icon={cat.icon}
+                            size="sm"
+                            fallback="category"
+                          />
+                          {cat.name}
+                        </span>
+                      ) : (
+                        <span className="text-xs text-muted-foreground">—</span>
+                      )}
+                    </TableCell>
+                    <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
+                      {tx.type === "TRANSFER"
+                        ? `${acc?.name ?? "?"} → ${toAcc?.name ?? "?"}`
+                        : acc?.name ?? "?"}
+                    </TableCell>
+                    <TableCell
+                      className={cn(
+                        "text-right font-mono font-bold tabular-nums whitespace-nowrap",
+                        tx.type === "INCOME"
+                          ? "text-income"
+                          : tx.type === "EXPENSE"
+                            ? "text-expense"
+                            : "text-transfer"
+                      )}
+                    >
+                      {hideBalance
+                        ? HIDDEN_AMOUNT_MASK
+                        : `${
+                            tx.type === "INCOME"
+                              ? "+"
+                              : tx.type === "EXPENSE"
+                                ? "-"
+                                : ""
+                          }${formatDisplayAmount(
+                            amt,
+                            acc?.currency || defaultCurrency,
+                            false
+                          )}`}
+                    </TableCell>
+                    <TableCell
+                      className="pr-4 text-right whitespace-nowrap"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => onEditTransaction(tx)}
+                        className="h-7 px-2.5 text-xs"
                       >
-                        {hideBalance
-                          ? HIDDEN_AMOUNT_MASK
-                          : `${
-                              tx.type === "INCOME"
-                                ? "+"
-                                : tx.type === "EXPENSE"
-                                  ? "-"
-                                  : ""
-                            }${formatDisplayAmount(
-                              amt,
-                              acc?.currency || defaultCurrency,
-                              false
-                            )}`}
-                      </td>
-                      <td className="py-3 pl-3 pr-4 text-right whitespace-nowrap">
-                        <button
-                          type="button"
-                          onClick={() => onEditTransaction(tx)}
-                          className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-variant)] hover:border-[#5C3DF5]/50 px-2.5 py-1 text-xs font-medium text-[var(--text-primary)] transition cursor-pointer"
-                        >
-                          <Pencil className="h-3 w-3" />
-                          Sửa
-                        </button>
-                      </td>
-                    </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
+                        <Pencil className="size-3" />
+                        Sửa
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
+        )}
 
         {/* Pagination */}
-        <div className="flex items-center justify-between border-t border-[var(--border-subtle)] px-4 py-3 text-xs text-[var(--text-muted)]">
+        <div className="flex items-center justify-between border-t border-border px-4 py-3 text-xs text-muted-foreground">
           <span>
-            Trang <strong className="text-[var(--text-primary)]">{safePage}</strong> / {totalPages} (
+            Trang{" "}
+            <strong className="font-mono text-foreground">{safePage}</strong> /{" "}
+            <span className="font-mono">{totalPages}</span> (
             {filtered.length.toLocaleString("vi-VN")} giao dịch)
           </span>
           <div className="flex items-center gap-2">
-            <button
+            <Button
               type="button"
+              variant="outline"
+              size="sm"
               disabled={safePage <= 1}
               onClick={() => setPage((p) => Math.max(1, p - 1))}
-              className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-variant)] disabled:opacity-40 px-3 py-1.5 text-[var(--text-primary)] cursor-pointer"
             >
-              <ChevronLeft className="h-3.5 w-3.5" />
+              <ChevronLeft className="size-3.5" />
               Trước
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
+              variant="outline"
+              size="sm"
               disabled={safePage >= totalPages}
               onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-              className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-variant)] disabled:opacity-40 px-3 py-1.5 text-[var(--text-primary)] cursor-pointer"
             >
               Sau
-              <ChevronRight className="h-3.5 w-3.5" />
-            </button>
+              <ChevronRight className="size-3.5" />
+            </Button>
           </div>
         </div>
-      </div>
+      </Card>
     </div>
   );
 }

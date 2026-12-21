@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { X, Loader2, Trash2 } from "lucide-react";
+import { Loader2, Trash2 } from "lucide-react";
+import { toast } from "sonner";
 import type {
   AccountRow,
   CategoryRow,
@@ -12,6 +13,37 @@ import {
   updateTransaction,
   type TxType,
 } from "@/lib/actions";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { cn } from "@/lib/utils";
+
+const NO_CATEGORY_VALUE = "__NONE__";
 
 interface Props {
   open: boolean;
@@ -56,12 +88,12 @@ export function TransactionModal({
   );
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
-  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
 
   useEffect(() => {
     if (!open) return;
     setError(null);
-    setConfirmDelete(false);
+    setDeleteDialogOpen(false);
     if (editingTx) {
       setType(editingTx.type as TxType);
       setAmount(String(editingTx.amount));
@@ -88,17 +120,6 @@ export function TransactionModal({
       setSelectedTags([]);
     }
   }, [open, editingTx, initialTagIds, accounts]);
-
-  useEffect(() => {
-    if (!open) return;
-    function onKeyDown(e: KeyboardEvent) {
-      if (e.key === "Escape") onClose();
-    }
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [open, onClose]);
-
-  if (!open) return null;
 
   function toggleTag(id: string) {
     setSelectedTags((prev) =>
@@ -130,10 +151,15 @@ export function TransactionModal({
         : await createTransaction(payload);
 
       if (!res.ok) {
-        setError(res.error ?? "Đã xảy ra lỗi.");
+        const msg = res.error ?? "Đã xảy ra lỗi.";
+        setError(msg);
+        toast.error(msg);
         return;
       }
       await onSaved();
+      toast.success(
+        editingTx ? "Đã cập nhật giao dịch." : "Đã tạo giao dịch mới."
+      );
       onClose();
     } finally {
       setSaving(false);
@@ -147,10 +173,14 @@ export function TransactionModal({
     try {
       const res = await softDeleteTransaction(editingTx.id);
       if (!res.ok) {
-        setError(res.error ?? "Không thể xóa giao dịch.");
+        const msg = res.error ?? "Không thể xóa giao dịch.";
+        setError(msg);
+        toast.error(msg);
         return;
       }
       await onSaved();
+      toast.success("Đã xóa mềm giao dịch.");
+      setDeleteDialogOpen(false);
       onClose();
     } finally {
       setSaving(false);
@@ -158,275 +188,301 @@ export function TransactionModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
-      <div className="w-full max-w-lg rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-2xl overflow-hidden">
-        <div className="flex items-center justify-between border-b border-[var(--border-subtle)] px-6 py-4">
-          <h2 className="text-base font-bold text-[var(--text-primary)]">
-            {editingTx ? "Chỉnh sửa giao dịch" : "Thêm giao dịch mới"}
-          </h2>
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-xl p-1.5 text-[var(--text-muted)] hover:bg-[var(--bg-surface-variant)] hover:text-[var(--text-primary)] cursor-pointer"
+    <>
+      <Dialog
+        open={open}
+        onOpenChange={(nextOpen) => {
+          if (!nextOpen && !saving) onClose();
+        }}
+      >
+        <DialogContent className="max-w-lg p-0 overflow-hidden gap-0">
+          <DialogHeader className="border-b border-border px-6 py-4">
+            <DialogTitle>
+              {editingTx ? "Chỉnh sửa giao dịch" : "Thêm giao dịch mới"}
+            </DialogTitle>
+            <DialogDescription>
+              {editingTx
+                ? "Cập nhật thông tin giao dịch và đồng bộ tự động."
+                : "Ghi nhận khoản thu, chi hoặc chuyển khoản giữa các ví."}
+            </DialogDescription>
+          </DialogHeader>
+
+          <form
+            onSubmit={handleSubmit}
+            className="p-6 space-y-4 max-h-[80vh] overflow-y-auto"
           >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-
-        <form
-          onSubmit={handleSubmit}
-          className="p-6 space-y-4 max-h-[82vh] overflow-y-auto"
-        >
-          {/* Type Switcher (Ivy Colors) */}
-          <div className="grid grid-cols-3 gap-2 rounded-2xl bg-[var(--bg-surface-variant)] p-1 border border-[var(--border-subtle)]">
-            {(
-              [
-                { id: "EXPENSE", label: "Chi tiêu", active: "bg-[#F53D3D] text-white" },
-                { id: "INCOME", label: "Thu nhập", active: "bg-[#12B880] text-white" },
-                { id: "TRANSFER", label: "Chuyển khoản", active: "bg-[#5C3DF5] text-white" },
-              ] as const
-            ).map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setType(tab.id)}
-                className={`rounded-xl py-2 text-xs font-bold transition cursor-pointer ${
-                  type === tab.id
-                    ? tab.active
-                    : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
-                }`}
-              >
-                {tab.label}
-              </button>
-            ))}
-          </div>
-
-          {/* Amount & DateTime */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1.5">
-                Số tiền (VND) *
-              </label>
-              <input
-                type="number"
-                step="any"
-                min="0"
-                required
-                autoFocus
-                value={amount}
-                onChange={(e) => setAmount(e.target.value)}
-                placeholder="50000"
-                className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-2 text-sm text-[var(--text-primary)] focus:border-[#5C3DF5] focus:outline-none"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1.5">
-                Thời gian *
-              </label>
-              <input
-                type="datetime-local"
-                required
-                value={dateTimeLocal}
-                onChange={(e) => setDateTimeLocal(e.target.value)}
-                className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-2 text-sm text-[var(--text-primary)] focus:border-[#5C3DF5] focus:outline-none"
-              />
-            </div>
-          </div>
-
-          {/* Accounts */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1.5">
-                {type === "TRANSFER" ? "Từ tài khoản *" : "Tài khoản *"}
-              </label>
-              <select
-                required
-                value={accountId}
-                onChange={(e) => setAccountId(e.target.value)}
-                className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-2 text-sm text-[var(--text-primary)] focus:border-[#5C3DF5] focus:outline-none"
-              >
-                {accounts.map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.name} ({a.currency ?? "VND"})
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            {type === "TRANSFER" ? (
-              <div>
-                <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1.5">
-                  Đến tài khoản *
-                </label>
-                <select
-                  required
-                  value={toAccountId}
-                  onChange={(e) => setToAccountId(e.target.value)}
-                  className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-2 text-sm text-[var(--text-primary)] focus:border-[#5C3DF5] focus:outline-none"
-                >
-                  {accounts.map((a) => (
-                    <option key={a.id} value={a.id}>
-                      {a.name} ({a.currency ?? "VND"})
-                    </option>
-                  ))}
-                </select>
-              </div>
-            ) : (
-              <div>
-                <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1.5">
-                  Danh mục
-                </label>
-                <select
-                  value={categoryId}
-                  onChange={(e) => setCategoryId(e.target.value)}
-                  className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-2 text-sm text-[var(--text-primary)] focus:border-[#5C3DF5] focus:outline-none"
-                >
-                  <option value="">— Chưa phân loại —</option>
-                  {categories.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            )}
-          </div>
-
-          {type === "TRANSFER" && (
-            <div>
-              <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1.5">
-                Số tiền nhận ở tài khoản đích (để trống nếu cùng tiền tệ)
-              </label>
-              <input
-                type="number"
-                step="any"
-                min="0"
-                value={toAmount}
-                onChange={(e) => setToAmount(e.target.value)}
-                placeholder="Mặc định bằng số tiền gửi"
-                className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-2 text-sm text-[var(--text-primary)] focus:border-[#5C3DF5] focus:outline-none"
-              />
-            </div>
-          )}
-
-          {/* Title & Description */}
-          <div>
-            <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1.5">
-              Tiêu đề
-            </label>
-            <input
-              type="text"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              placeholder="Ví dụ: Cà phê sáng, Tiền điện tháng 12..."
-              className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-2 text-sm text-[var(--text-primary)] focus:border-[#5C3DF5] focus:outline-none"
-            />
-          </div>
-
-          <div>
-            <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1.5">
-              Ghi chú
-            </label>
-            <textarea
-              rows={2}
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              placeholder="Ghi chú thêm (không bắt buộc)"
-              className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-2 text-sm text-[var(--text-primary)] focus:border-[#5C3DF5] focus:outline-none resize-none"
-            />
-          </div>
-
-          {/* Tags (JARS) */}
-          {tags.length > 0 && (
-            <div>
-              <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1.5">
-                Tags (6 chiếc lọ JARS)
-              </label>
-              <div className="flex flex-wrap gap-2">
-                {tags.map((t) => {
-                  const active = selectedTags.includes(t.id);
-                  return (
-                    <button
-                      key={t.id}
-                      type="button"
-                      onClick={() => toggleTag(t.id)}
-                      className={`rounded-full px-3 py-1 text-xs font-semibold border transition cursor-pointer ${
-                        active
-                          ? "border-[#5C3DF5] bg-[#5C3DF5]/15 text-[#7B62F5] dark:text-[#9987F5]"
-                          : "border-[var(--border-subtle)] bg-[var(--bg-input)] text-[var(--text-muted)] hover:text-[var(--text-primary)]"
-                      }`}
-                    >
-                      #{t.name}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-
-          {error && (
-            <div className="rounded-xl border border-[#F53D3D]/30 bg-[#F53D3D]/10 px-3.5 py-2.5 text-xs text-[#F56262]">
-              {error}
-            </div>
-          )}
-
-          {/* Actions */}
-          <div className="flex items-center justify-between pt-3 border-t border-[var(--border-subtle)]">
-            <div>
-              {editingTx && !confirmDelete && (
+            {/* Type Switcher */}
+            <div className="grid grid-cols-3 gap-1.5 rounded-2xl bg-secondary p-1 border border-border">
+              {(
+                [
+                  {
+                    id: "EXPENSE",
+                    label: "Chi tiêu",
+                    active: "bg-expense text-expense-foreground shadow-xs",
+                  },
+                  {
+                    id: "INCOME",
+                    label: "Thu nhập",
+                    active: "bg-income text-income-foreground shadow-xs",
+                  },
+                  {
+                    id: "TRANSFER",
+                    label: "Chuyển khoản",
+                    active: "bg-primary text-primary-foreground shadow-xs",
+                  },
+                ] as const
+              ).map((tab) => (
                 <button
+                  key={tab.id}
                   type="button"
-                  disabled={saving}
-                  onClick={() => setConfirmDelete(true)}
-                  className="flex items-center gap-1.5 rounded-xl border border-[#F53D3D]/35 bg-[#F53D3D]/10 hover:bg-[#F53D3D]/20 px-3 py-2 text-xs font-semibold text-[#F53D3D] transition cursor-pointer"
+                  onClick={() => setType(tab.id)}
+                  className={cn(
+                    "rounded-xl py-2 text-xs font-bold transition-all cursor-pointer",
+                    type === tab.id
+                      ? tab.active
+                      : "text-muted-foreground hover:text-foreground"
+                  )}
                 >
-                  <Trash2 className="h-3.5 w-3.5" />
-                  Xóa
+                  {tab.label}
                 </button>
-              )}
-              {editingTx && confirmDelete && (
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    disabled={saving}
-                    onClick={handleDelete}
-                    className="rounded-xl bg-[#F53D3D] hover:bg-[#F56262] px-3 py-2 text-xs font-bold text-white cursor-pointer"
+              ))}
+            </div>
+
+            {/* Amount & DateTime */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="space-y-1.5">
+                <Label htmlFor="tx-amount">Số tiền (VND) *</Label>
+                <Input
+                  id="tx-amount"
+                  type="number"
+                  step="any"
+                  min="0"
+                  required
+                  autoFocus
+                  value={amount}
+                  onChange={(e) => setAmount(e.target.value)}
+                  placeholder="50000"
+                  className="font-mono tabular-nums"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="tx-datetime">Thời gian *</Label>
+                <Input
+                  id="tx-datetime"
+                  type="datetime-local"
+                  required
+                  value={dateTimeLocal}
+                  onChange={(e) => setDateTimeLocal(e.target.value)}
+                />
+              </div>
+            </div>
+
+            {/* Accounts & Category */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="space-y-1.5">
+                <Label>
+                  {type === "TRANSFER" ? "Từ tài khoản *" : "Tài khoản *"}
+                </Label>
+                <Select value={accountId} onValueChange={setAccountId}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Chọn tài khoản" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {accounts.map((a) => (
+                      <SelectItem key={a.id} value={a.id}>
+                        {a.name} ({a.currency ?? "VND"})
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              {type === "TRANSFER" ? (
+                <div className="space-y-1.5">
+                  <Label>Đến tài khoản *</Label>
+                  <Select value={toAccountId} onValueChange={setToAccountId}>
+                    <SelectTrigger>
+                      <SelectValue placeholder="Chọn tài khoản đích" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {accounts.map((a) => (
+                        <SelectItem key={a.id} value={a.id}>
+                          {a.name} ({a.currency ?? "VND"})
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              ) : (
+                <div className="space-y-1.5">
+                  <Label>Danh mục</Label>
+                  <Select
+                    value={categoryId || NO_CATEGORY_VALUE}
+                    onValueChange={(v) =>
+                      setCategoryId(v === NO_CATEGORY_VALUE ? "" : v)
+                    }
                   >
-                    Xác nhận xóa mềm
-                  </button>
-                  <button
-                    type="button"
-                    disabled={saving}
-                    onClick={() => setConfirmDelete(false)}
-                    className="text-xs text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
-                  >
-                    Hủy
-                  </button>
+                    <SelectTrigger>
+                      <SelectValue placeholder="— Chưa phân loại —" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value={NO_CATEGORY_VALUE}>
+                        — Chưa phân loại —
+                      </SelectItem>
+                      {categories.map((c) => (
+                        <SelectItem key={c.id} value={c.id}>
+                          {c.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
               )}
             </div>
 
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={onClose}
-                disabled={saving}
-                className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-variant)] px-4 py-2 text-xs font-medium text-[var(--text-secondary)] cursor-pointer"
-              >
-                Đóng
-              </button>
-              <button
-                type="submit"
-                disabled={saving}
-                className="flex items-center gap-1.5 rounded-xl bg-[#12B880] hover:bg-[#10A372] disabled:opacity-60 px-4 py-2 text-xs font-bold text-white transition cursor-pointer"
-              >
-                {saving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                {editingTx ? "Lưu thay đổi" : "Tạo giao dịch"}
-              </button>
+            {type === "TRANSFER" && (
+              <div className="space-y-1.5">
+                <Label htmlFor="tx-to-amount">
+                  Số tiền nhận ở tài khoản đích (để trống nếu cùng tiền tệ)
+                </Label>
+                <Input
+                  id="tx-to-amount"
+                  type="number"
+                  step="any"
+                  min="0"
+                  value={toAmount}
+                  onChange={(e) => setToAmount(e.target.value)}
+                  placeholder="Mặc định bằng số tiền gửi"
+                  className="font-mono tabular-nums"
+                />
+              </div>
+            )}
+
+            {/* Title & Description */}
+            <div className="space-y-1.5">
+              <Label htmlFor="tx-title">Tiêu đề</Label>
+              <Input
+                id="tx-title"
+                type="text"
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                placeholder="Ví dụ: Cà phê sáng, Tiền điện tháng 12..."
+              />
             </div>
-          </div>
-        </form>
-      </div>
-    </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="tx-desc">Ghi chú</Label>
+              <textarea
+                id="tx-desc"
+                rows={2}
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                placeholder="Ghi chú thêm (không bắt buộc)"
+                className="w-full rounded-xl border border-input bg-[var(--bg-input)] px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground outline-none transition-colors focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/25 resize-none"
+              />
+            </div>
+
+            {/* Tags (JARS) */}
+            {tags.length > 0 && (
+              <div className="space-y-1.5">
+                <Label>Tags (6 chiếc lọ JARS)</Label>
+                <div className="flex flex-wrap gap-2">
+                  {tags.map((t) => {
+                    const active = selectedTags.includes(t.id);
+                    return (
+                      <button
+                        key={t.id}
+                        type="button"
+                        onClick={() => toggleTag(t.id)}
+                        className={cn(
+                          "rounded-full px-3 py-1 text-xs font-semibold border transition-colors cursor-pointer",
+                          active
+                            ? "border-primary bg-primary/15 text-primary"
+                            : "border-border bg-secondary/60 text-muted-foreground hover:text-foreground"
+                        )}
+                      >
+                        #{t.name}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {error && (
+              <div className="rounded-xl border border-destructive/30 bg-destructive/10 px-3.5 py-2.5 text-xs text-destructive">
+                {error}
+              </div>
+            )}
+
+            {/* Footer Actions */}
+            <DialogFooter className="flex-row items-center justify-between sm:justify-between pt-3 border-t border-border">
+              <div>
+                {editingTx && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={saving}
+                    onClick={() => setDeleteDialogOpen(true)}
+                    className="border-destructive/35 bg-destructive/10 text-destructive hover:bg-destructive/20 hover:text-destructive"
+                  >
+                    <Trash2 className="size-3.5" />
+                    Xóa
+                  </Button>
+                )}
+              </div>
+
+              <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={onClose}
+                  disabled={saving}
+                >
+                  Đóng
+                </Button>
+                <Button
+                  type="submit"
+                  variant="income"
+                  size="sm"
+                  disabled={saving}
+                >
+                  {saving && <Loader2 className="size-3.5 animate-spin" />}
+                  {editingTx ? "Lưu thay đổi" : "Tạo giao dịch"}
+                </Button>
+              </div>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Soft Delete Confirmation AlertDialog */}
+      <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Xác nhận xóa mềm giao dịch?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Giao dịch sẽ được đánh dấu xóa mềm (<code>deleted_at</code>) để
+              đồng bộ chính xác với Android và các thiết bị khác.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={saving}>Hủy</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={saving}
+              onClick={(e) => {
+                e.preventDefault();
+                void handleDelete();
+              }}
+            >
+              {saving && <Loader2 className="size-3.5 animate-spin" />}
+              Xác nhận xóa mềm
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
   );
 }

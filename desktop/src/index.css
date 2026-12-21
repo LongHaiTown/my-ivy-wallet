@@ -1,10 +1,14 @@
 @import "tailwindcss";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
 
 /* ==========================================================================
    Ivy Wallet Design System (Synced from Android shared/ui IvyColors.kt
-   & IvyMaterial3Theme.kt)
+   & IvyMaterial3Theme.kt) + shadcn/ui Semantic Design Tokens
    ========================================================================== */
 :root {
+  /* Core Ivy brand palette (from Android IvyColors.kt) */
   --ivy-white: #FAFAFC;
   --ivy-extra-light-gray: #EBEBF0;
   --ivy-light-gray: #CBCBD6;
@@ -29,51 +33,189 @@
   --ivy-yellow: #F5D018;
   --ivy-pink: #F53D99;
 
-  /* Light theme semantic tokens (ivyLightColorScheme) */
-  --bg-app: #FAFAFC;
-  --bg-surface: #FFFFFF;
-  --bg-surface-variant: #EBEBF0;
+  /* shadcn/ui semantic tokens (Light theme) */
+  --radius: 0.75rem;
+  --background: #FAFAFC;
+  --foreground: #09090A;
+  --card: #FFFFFF;
+  --card-foreground: #09090A;
+  --popover: #FFFFFF;
+  --popover-foreground: #09090A;
+  --primary: #5C3DF5;
+  --primary-foreground: #FAFAFC;
+  --secondary: #EBEBF0;
+  --secondary-foreground: #09090A;
+  --muted: #F1F1F6;
+  --muted-foreground: #74747A;
+  --accent: #EBEBF0;
+  --accent-foreground: #09090A;
+  --destructive: #F53D3D;
+  --destructive-foreground: #FAFAFC;
+  --border: #DCDCE4;
+  --input: #DCDCE4;
+  --ring: #5C3DF5;
+
+  /* Financial semantic tokens */
+  --income: #12B880;
+  --income-foreground: #FFFFFF;
+  --expense: #F53D3D;
+  --expense-foreground: #FFFFFF;
+  --transfer: #3193F5;
+  --transfer-foreground: #FFFFFF;
+  --saving: #3193F5;
+  --warning: #F57A3D;
+  --warning-foreground: #FFFFFF;
+
+  /* Sidebar tokens (Light) */
+  --sidebar: #FFFFFF;
+  --sidebar-foreground: #303033;
+  --sidebar-primary: #5C3DF5;
+  --sidebar-primary-foreground: #FAFAFC;
+  --sidebar-accent: #F1F1F6;
+  --sidebar-accent-foreground: #09090A;
+  --sidebar-border: #DCDCE4;
+  --sidebar-ring: #5C3DF5;
+
+  /* Legacy semantic aliases (kept for progressive migration) */
+  --bg-app: var(--background);
+  --bg-surface: var(--card);
+  --bg-surface-variant: var(--secondary);
   --bg-input: #F4F4F8;
-  --border-subtle: #DCDCE4;
+  --border-subtle: var(--border);
   --border-strong: #CBCBD6;
-  --text-primary: #09090A;
+  --text-primary: var(--foreground);
   --text-secondary: #303033;
-  --text-muted: #74747A;
+  --text-muted: var(--muted-foreground);
   --chart-grid: #E4E4EC;
-  --tooltip-bg: #FFFFFF;
+  --tooltip-bg: var(--popover);
   --tooltip-border: #CBCBD6;
 }
 
 .dark {
-  /* Dark theme semantic tokens (ivyDarkColorScheme) */
-  --bg-app: #09090A;
-  --bg-surface: #141417;
-  --bg-surface-variant: #1C1C1F;
+  /* shadcn/ui semantic tokens (Dark theme) */
+  --background: #09090A;
+  --foreground: #FAFAFC;
+  --card: #141417;
+  --card-foreground: #FAFAFC;
+  --popover: #1C1C1F;
+  --popover-foreground: #FAFAFC;
+  --primary: #6D51F7;
+  --primary-foreground: #FAFAFC;
+  --secondary: #1C1C1F;
+  --secondary-foreground: #FAFAFC;
+  --muted: #1C1C1F;
+  --muted-foreground: #8E8E98;
+  --accent: #222228;
+  --accent-foreground: #FAFAFC;
+  --destructive: #F53D3D;
+  --destructive-foreground: #FAFAFC;
+  --border: #26262B;
+  --input: #26262B;
+  --ring: #9987F5;
+
+  /* Financial semantic tokens */
+  --income: #12B880;
+  --income-foreground: #FFFFFF;
+  --expense: #F56262;
+  --expense-foreground: #FFFFFF;
+  --transfer: #3193F5;
+  --transfer-foreground: #FFFFFF;
+  --saving: #3193F5;
+  --warning: #F57A3D;
+  --warning-foreground: #FFFFFF;
+
+  /* Sidebar tokens (Dark) */
+  --sidebar: #111114;
+  --sidebar-foreground: #D4D4DC;
+  --sidebar-primary: #6D51F7;
+  --sidebar-primary-foreground: #FAFAFC;
+  --sidebar-accent: #1C1C1F;
+  --sidebar-accent-foreground: #FAFAFC;
+  --sidebar-border: #26262B;
+  --sidebar-ring: #9987F5;
+
+  /* Legacy semantic aliases */
+  --bg-app: var(--background);
+  --bg-surface: var(--card);
+  --bg-surface-variant: var(--secondary);
   --bg-input: #0F0F12;
-  --border-subtle: #26262B;
+  --border-subtle: var(--border);
   --border-strong: #36363D;
-  --text-primary: #FAFAFC;
+  --text-primary: var(--foreground);
   --text-secondary: #D4D4DC;
-  --text-muted: #8E8E98;
+  --text-muted: var(--muted-foreground);
   --chart-grid: #24242A;
-  --tooltip-bg: #1C1C1F;
+  --tooltip-bg: var(--popover);
   --tooltip-border: #303033;
 }
 
-* {
-  box-sizing: border-box;
+@theme inline {
+  --font-sans: "Inter Variable", "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --color-income: var(--income);
+  --color-income-foreground: var(--income-foreground);
+  --color-expense: var(--expense);
+  --color-expense-foreground: var(--expense-foreground);
+  --color-transfer: var(--transfer);
+  --color-transfer-foreground: var(--transfer-foreground);
+  --color-saving: var(--saving);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --radius-2xl: calc(var(--radius) + 8px);
 }
 
-html,
-body,
-#root {
-  height: 100%;
-  margin: 0;
-  padding: 0;
-  background-color: var(--bg-app);
-  color: var(--text-primary);
-  font-family: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
-  -webkit-font-smoothing: antialiased;
+@layer base {
+  * {
+    box-sizing: border-box;
+    border-color: var(--border);
+  }
+
+  html,
+  body,
+  #root {
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    background-color: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
 }
 
 /* Custom sleek desktop scrollbars */

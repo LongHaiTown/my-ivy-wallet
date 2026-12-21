@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
-import { Loader2 } from "lucide-react";
+import { Loader2, AlertTriangle, RefreshCw } from "lucide-react";
 import { isSupabaseConfigured, supabase } from "@/lib/supabase";
 import {
   fetchWalletBundle,
@@ -29,7 +29,11 @@ import {
   LoginView,
   type OfflineOnboardingOptions,
 } from "@/components/LoginView";
-import { AppHeader, type NavTab } from "@/components/AppHeader";
+import { AppShell, type NavTab } from "@/components/layout/AppShell";
+import { DashboardSkeleton } from "@/components/layout/PageSkeleton";
+import { EmptyState } from "@/components/layout/EmptyState";
+import { Button } from "@/components/ui/button";
+import { Toaster } from "@/components/ui/sonner";
 import { OverviewView } from "@/components/OverviewView";
 import { TransactionsView } from "@/components/TransactionsView";
 import { ManageView } from "@/components/ManageView";
@@ -294,19 +298,24 @@ export function App() {
 
   if (!authReady) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[var(--bg-app)] text-[var(--text-muted)]">
-        <Loader2 className="h-6 w-6 animate-spin text-[#5C3DF5]" />
+      <div className="min-h-screen flex items-center justify-center bg-background text-muted-foreground">
+        <Loader2 className="h-6 w-6 animate-spin text-primary" />
       </div>
     );
   }
 
   if (!isReadyToUse) {
-    return <LoginView onContinueOffline={handleContinueOffline} />;
+    return (
+      <>
+        <LoginView onContinueOffline={handleContinueOffline} />
+        <Toaster />
+      </>
+    );
   }
 
   return (
-    <div className="min-h-screen bg-[var(--bg-app)] text-[var(--text-primary)]">
-      <AppHeader
+    <>
+      <AppShell
         activeTab={activeTab}
         onTabChange={setActiveTab}
         storageMode={storageMode}
@@ -332,11 +341,9 @@ export function App() {
           setTxModalOpen(true);
         }}
         onSignOut={() => void handleSignOut()}
-      />
-
-      <main className="mx-auto max-w-7xl px-5 py-6">
+      >
         {dataError && (
-          <div className="mb-4 rounded-2xl border border-[#F53D3D]/35 bg-[#F53D3D]/10 px-4 py-3 text-xs text-[#F56262]">
+          <div className="mb-4 rounded-2xl border border-destructive/35 bg-destructive/10 px-4 py-3 text-xs text-destructive">
             {dataError}
           </div>
         )}
@@ -356,14 +363,27 @@ export function App() {
             onSignOut={() => void handleSignOut()}
           />
         ) : !bundle || !computed ? (
-          <div className="py-24 flex flex-col items-center justify-center gap-3 text-sm text-[var(--text-muted)]">
-            <Loader2 className="h-7 w-7 animate-spin text-[#5C3DF5]" />
-            <span>
-              {storageMode === "cloud"
-                ? "Đang đồng bộ dữ liệu từ Supabase..."
-                : "Đang tải dữ liệu Offline cục bộ..."}
-            </span>
-          </div>
+          dataError ? (
+            <EmptyState
+              icon={AlertTriangle}
+              variant="error"
+              title="Không thể tải dữ liệu"
+              description={dataError}
+              action={
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => void loadData()}
+                >
+                  <RefreshCw className="size-3.5" />
+                  Thử lại
+                </Button>
+              }
+            />
+          ) : (
+            <DashboardSkeleton />
+          )
         ) : (
           <>
             {activeTab === "overview" && (
@@ -419,7 +439,7 @@ export function App() {
             )}
           </>
         )}
-      </main>
+      </AppShell>
 
       {bundle && (
         <TransactionModal
@@ -433,6 +453,8 @@ export function App() {
           onSaved={loadData}
         />
       )}
-    </div>
+
+      <Toaster />
+    </>
   );
 }
