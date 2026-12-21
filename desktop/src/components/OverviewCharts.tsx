@@ -19,6 +19,7 @@ import {
   HIDDEN_AMOUNT_MASK,
 } from "@/lib/format";
 import { useSettings } from "@/lib/settings";
+import { useI18n } from "@/lib/i18n";
 import { IvyColorBadge } from "@/components/IvyIcon";
 import {
   Card,
@@ -43,6 +44,7 @@ export function OverviewCharts({
   const {
     settings: { defaultCurrency, hideBalance, hideIncome },
   } = useSettings();
+  const { lang, t } = useI18n();
   const topCategories = categorySpending.slice(0, 7);
 
   return (
@@ -51,17 +53,21 @@ export function OverviewCharts({
       <Card className="lg:col-span-2">
         <CardHeader className="flex-row items-center justify-between gap-4 pb-4">
           <div className="space-y-1">
-            <CardTitle>Xu hướng Thu – Chi (6 tháng gần nhất)</CardTitle>
-            <CardDescription>Đơn vị: {defaultCurrency}</CardDescription>
+            <CardTitle>{t("charts.trendTitle")}</CardTitle>
+            <CardDescription>
+              {t("charts.currencyUnit", { currency: defaultCurrency })}
+            </CardDescription>
           </div>
           <div className="flex items-center gap-4 text-xs font-medium shrink-0">
             {!hideIncome && (
               <span className="flex items-center gap-1.5 text-income">
-                <span className="size-2.5 rounded-full bg-income" /> Thu nhập
+                <span className="size-2.5 rounded-full bg-income" />{" "}
+                {t("charts.income")}
               </span>
             )}
             <span className="flex items-center gap-1.5 text-expense">
-              <span className="size-2.5 rounded-full bg-expense" /> Chi tiêu
+              <span className="size-2.5 rounded-full bg-expense" />{" "}
+              {t("charts.expense")}
             </span>
           </div>
         </CardHeader>
@@ -92,7 +98,7 @@ export function OverviewCharts({
                   tickFormatter={(v) =>
                     hideBalance
                       ? "•••"
-                      : formatShortAmount(Number(v), defaultCurrency)
+                      : formatShortAmount(Number(v), defaultCurrency, lang)
                   }
                 />
                 <Tooltip
@@ -107,8 +113,10 @@ export function OverviewCharts({
                   formatter={(value, name) => [
                     hideBalance
                       ? HIDDEN_AMOUNT_MASK
-                      : formatCurrency(Number(value), defaultCurrency),
-                    name === "income" ? "Thu nhập" : "Chi tiêu",
+                      : formatCurrency(Number(value), defaultCurrency, lang),
+                    name === "income"
+                      ? t("charts.income")
+                      : t("charts.expense"),
                   ]}
                 />
                 {!hideIncome && (
@@ -134,7 +142,7 @@ export function OverviewCharts({
       {/* Category Spending Donut */}
       <Card className="flex flex-col">
         <CardHeader className="pb-3">
-          <CardTitle>Chi tiêu theo danh mục</CardTitle>
+          <CardTitle>{t("charts.categoryTitle")}</CardTitle>
           <CardDescription>{monthLabel}</CardDescription>
         </CardHeader>
 
@@ -142,8 +150,8 @@ export function OverviewCharts({
           {topCategories.length === 0 ? (
             <EmptyState
               icon={PieChartIcon}
-              title="Chưa có chi tiêu"
-              description={`Không ghi nhận khoản chi nào trong ${monthLabel}.`}
+              title={t("charts.noExpenseTitle")}
+              description={t("charts.noExpenseDesc", { period: monthLabel })}
               className="flex-1 py-8"
             />
           ) : (
@@ -176,7 +184,7 @@ export function OverviewCharts({
                       formatter={(value) =>
                         hideBalance
                           ? HIDDEN_AMOUNT_MASK
-                          : formatCurrency(Number(value), defaultCurrency)
+                          : formatCurrency(Number(value), defaultCurrency, lang)
                       }
                     />
                   </PieChart>
@@ -203,7 +211,8 @@ export function OverviewCharts({
                       {formatDisplayAmount(
                         c.amount,
                         defaultCurrency,
-                        hideBalance
+                        hideBalance,
+                        lang
                       )}
                     </span>
                   </div>

@@ -18,6 +18,8 @@ import { Input } from "@/components/ui/input";
 import { AmountInput } from "@/components/ui/amount-input";
 import { Label } from "@/components/ui/label";
 import { parseRawAmount } from "@/lib/format";
+import { useI18n } from "@/lib/i18n";
+import { useSettings } from "@/lib/settings";
 import {
   Dialog,
   DialogContent,
@@ -76,6 +78,10 @@ export function TransactionModal({
   onClose,
   onSaved,
 }: Props) {
+  const { t } = useI18n();
+  const {
+    settings: { defaultCurrency },
+  } = useSettings();
   const [saving, setSaving] = useState(false);
   const [type, setType] = useState<TxType>("EXPENSE");
   const [amount, setAmount] = useState("");
@@ -158,14 +164,14 @@ export function TransactionModal({
         : await createTransaction(payload);
 
       if (!res.ok) {
-        const msg = res.error ?? "Đã xảy ra lỗi.";
+        const msg = res.error ?? t("common.unknownError");
         setError(msg);
         toast.error(msg);
         return;
       }
       await onSaved();
       toast.success(
-        editingTx ? "Đã cập nhật giao dịch." : "Đã tạo giao dịch mới."
+        editingTx ? t("txModal.updatedToast") : t("txModal.createdToast")
       );
       onClose();
     } finally {
@@ -180,13 +186,13 @@ export function TransactionModal({
     try {
       const res = await softDeleteTransaction(editingTx.id);
       if (!res.ok) {
-        const msg = res.error ?? "Không thể xóa giao dịch.";
+        const msg = res.error ?? t("txModal.deleteError");
         setError(msg);
         toast.error(msg);
         return;
       }
       await onSaved();
-      toast.success("Đã xóa mềm giao dịch.");
+      toast.success(t("txModal.deletedToast"));
       setDeleteDialogOpen(false);
       onClose();
     } finally {
@@ -205,12 +211,10 @@ export function TransactionModal({
         <DialogContent className="max-w-lg p-0 overflow-hidden gap-0">
           <DialogHeader className="border-b border-border px-6 py-4">
             <DialogTitle>
-              {editingTx ? "Chỉnh sửa giao dịch" : "Thêm giao dịch mới"}
+              {editingTx ? t("txModal.editTitle") : t("txModal.createTitle")}
             </DialogTitle>
             <DialogDescription>
-              {editingTx
-                ? "Cập nhật thông tin giao dịch và đồng bộ tự động."
-                : "Ghi nhận khoản thu, chi hoặc chuyển khoản giữa các ví."}
+              {editingTx ? t("txModal.editDesc") : t("txModal.createDesc")}
             </DialogDescription>
           </DialogHeader>
 
@@ -224,17 +228,17 @@ export function TransactionModal({
                 [
                   {
                     id: "EXPENSE",
-                    label: "Chi tiêu",
+                    label: t("tx.typeExpense"),
                     active: "bg-expense text-expense-foreground shadow-xs",
                   },
                   {
                     id: "INCOME",
-                    label: "Thu nhập",
+                    label: t("tx.typeIncome"),
                     active: "bg-income text-income-foreground shadow-xs",
                   },
                   {
                     id: "TRANSFER",
-                    label: "Chuyển khoản",
+                    label: t("tx.typeTransfer"),
                     active: "bg-primary text-primary-foreground shadow-xs",
                   },
                 ] as const
@@ -258,7 +262,9 @@ export function TransactionModal({
             {/* Amount & DateTime */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-1.5">
-                <Label htmlFor="tx-amount">Số tiền (VND) *</Label>
+                <Label htmlFor="tx-amount">
+                  {t("txModal.amountLabel", { currency: defaultCurrency })}
+                </Label>
                 <AmountInput
                   id="tx-amount"
                   required
@@ -269,7 +275,9 @@ export function TransactionModal({
                 />
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="tx-datetime">Thời gian *</Label>
+                <Label htmlFor="tx-datetime">
+                  {t("txModal.dateTimeLabel")}
+                </Label>
                 <Input
                   id="tx-datetime"
                   type="datetime-local"
@@ -284,16 +292,18 @@ export function TransactionModal({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-1.5">
                 <Label>
-                  {type === "TRANSFER" ? "Từ tài khoản *" : "Tài khoản *"}
+                  {type === "TRANSFER"
+                    ? t("txModal.fromAccountLabel")
+                    : t("txModal.accountLabel")}
                 </Label>
                 <Select value={accountId} onValueChange={setAccountId}>
                   <SelectTrigger>
-                    <SelectValue placeholder="Chọn tài khoản" />
+                    <SelectValue placeholder={t("txModal.selectAccount")} />
                   </SelectTrigger>
                   <SelectContent>
                     {accounts.map((a) => (
                       <SelectItem key={a.id} value={a.id}>
-                        {a.name} ({a.currency ?? "VND"})
+                        {a.name} ({a.currency ?? defaultCurrency})
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -302,15 +312,17 @@ export function TransactionModal({
 
               {type === "TRANSFER" ? (
                 <div className="space-y-1.5">
-                  <Label>Đến tài khoản *</Label>
+                  <Label>{t("txModal.toAccountLabel")}</Label>
                   <Select value={toAccountId} onValueChange={setToAccountId}>
                     <SelectTrigger>
-                      <SelectValue placeholder="Chọn tài khoản đích" />
+                      <SelectValue
+                        placeholder={t("txModal.selectDestAccount")}
+                      />
                     </SelectTrigger>
                     <SelectContent>
                       {accounts.map((a) => (
                         <SelectItem key={a.id} value={a.id}>
-                          {a.name} ({a.currency ?? "VND"})
+                          {a.name} ({a.currency ?? defaultCurrency})
                         </SelectItem>
                       ))}
                     </SelectContent>
@@ -318,7 +330,7 @@ export function TransactionModal({
                 </div>
               ) : (
                 <div className="space-y-1.5">
-                  <Label>Danh mục</Label>
+                  <Label>{t("txModal.categoryLabel")}</Label>
                   <Select
                     value={categoryId || NO_CATEGORY_VALUE}
                     onValueChange={(v) =>
@@ -326,11 +338,13 @@ export function TransactionModal({
                     }
                   >
                     <SelectTrigger>
-                      <SelectValue placeholder="— Chưa phân loại —" />
+                      <SelectValue
+                        placeholder={t("txModal.noCategoryOption")}
+                      />
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value={NO_CATEGORY_VALUE}>
-                        — Chưa phân loại —
+                        {t("txModal.noCategoryOption")}
                       </SelectItem>
                       {categories.map((c) => (
                         <SelectItem key={c.id} value={c.id}>
@@ -346,53 +360,53 @@ export function TransactionModal({
             {type === "TRANSFER" && (
               <div className="space-y-1.5">
                 <Label htmlFor="tx-to-amount">
-                  Số tiền nhận ở tài khoản đích (để trống nếu cùng tiền tệ)
+                  {t("txModal.toAmountLabel")}
                 </Label>
                 <AmountInput
                   id="tx-to-amount"
                   value={toAmount}
                   onValueChange={setToAmount}
-                  placeholder="Mặc định bằng số tiền gửi"
+                  placeholder={t("txModal.toAmountPlaceholder")}
                 />
               </div>
             )}
 
             {/* Title & Description */}
             <div className="space-y-1.5">
-              <Label htmlFor="tx-title">Tiêu đề</Label>
+              <Label htmlFor="tx-title">{t("txModal.titleLabel")}</Label>
               <Input
                 id="tx-title"
                 type="text"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                placeholder="Ví dụ: Cà phê sáng, Tiền điện tháng 12..."
+                placeholder={t("txModal.titlePlaceholder")}
               />
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="tx-desc">Ghi chú</Label>
+              <Label htmlFor="tx-desc">{t("txModal.notesLabel")}</Label>
               <textarea
                 id="tx-desc"
                 rows={2}
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
-                placeholder="Ghi chú thêm (không bắt buộc)"
+                placeholder={t("txModal.notesPlaceholder")}
                 className="w-full rounded-xl border border-input bg-[var(--bg-input)] px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground outline-none transition-colors focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/25 resize-none"
               />
             </div>
 
-            {/* Tags (JARS) */}
+            {/* Tags */}
             {tags.length > 0 && (
               <div className="space-y-1.5">
-                <Label>Tags (6 chiếc lọ JARS)</Label>
+                <Label>{t("txModal.tagsLabel")}</Label>
                 <div className="flex flex-wrap gap-2">
-                  {tags.map((t) => {
-                    const active = selectedTags.includes(t.id);
+                  {tags.map((tagItem) => {
+                    const active = selectedTags.includes(tagItem.id);
                     return (
                       <button
-                        key={t.id}
+                        key={tagItem.id}
                         type="button"
-                        onClick={() => toggleTag(t.id)}
+                        onClick={() => toggleTag(tagItem.id)}
                         className={cn(
                           "rounded-full px-3 py-1 text-xs font-semibold border transition-colors cursor-pointer",
                           active
@@ -400,7 +414,7 @@ export function TransactionModal({
                             : "border-border bg-secondary/60 text-muted-foreground hover:text-foreground"
                         )}
                       >
-                        #{t.name}
+                        #{tagItem.name}
                       </button>
                     );
                   })}
@@ -427,7 +441,7 @@ export function TransactionModal({
                     className="border-destructive/35 bg-destructive/10 text-destructive hover:bg-destructive/20 hover:text-destructive"
                   >
                     <Trash2 className="size-3.5" />
-                    Xóa
+                    {t("common.delete")}
                   </Button>
                 )}
               </div>
@@ -440,7 +454,7 @@ export function TransactionModal({
                   onClick={onClose}
                   disabled={saving}
                 >
-                  Đóng
+                  {t("common.close")}
                 </Button>
                 <Button
                   type="submit"
@@ -449,7 +463,9 @@ export function TransactionModal({
                   disabled={saving}
                 >
                   {saving && <Loader2 className="size-3.5 animate-spin" />}
-                  {editingTx ? "Lưu thay đổi" : "Tạo giao dịch"}
+                  {editingTx
+                    ? t("common.saveChanges")
+                    : t("txModal.createButton")}
                 </Button>
               </div>
             </DialogFooter>
@@ -461,14 +477,15 @@ export function TransactionModal({
       <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Xác nhận xóa mềm giao dịch?</AlertDialogTitle>
+            <AlertDialogTitle>{t("txModal.deleteTitle")}</AlertDialogTitle>
             <AlertDialogDescription>
-              Giao dịch sẽ được đánh dấu xóa mềm (<code>deleted_at</code>) để
-              đồng bộ chính xác với Android và các thiết bị khác.
+              {t("txModal.deleteDesc")}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={saving}>Hủy</AlertDialogCancel>
+            <AlertDialogCancel disabled={saving}>
+              {t("common.cancel")}
+            </AlertDialogCancel>
             <AlertDialogAction
               disabled={saving}
               onClick={(e) => {
@@ -477,7 +494,7 @@ export function TransactionModal({
               }}
             >
               {saving && <Loader2 className="size-3.5 animate-spin" />}
-              Xác nhận xóa mềm
+              {t("common.confirmSoftDelete")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

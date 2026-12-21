@@ -25,6 +25,7 @@ import {
 } from "@/lib/finance";
 import { argbIntToHex } from "@/lib/format";
 import { useSettings, type ThemeMode } from "@/lib/settings";
+import { useI18n } from "@/lib/i18n";
 import {
   LoginView,
   type OfflineOnboardingOptions,
@@ -42,6 +43,7 @@ import { TransactionModal } from "@/components/TransactionModal";
 
 export function App() {
   const { settings, updateSettings } = useSettings();
+  const { lang, locale, t } = useI18n();
   const [session, setSession] = useState<Session | null>(null);
   const [authReady, setAuthReady] = useState(false);
   const [onboarded, setOnboarded] = useState(() => isDesktopOnboarded());
@@ -114,13 +116,13 @@ export function App() {
         err instanceof Error
           ? err.message
           : mode === "cloud"
-            ? "Không thể tải dữ liệu từ Supabase."
-            : "Không thể tải dữ liệu Offline cục bộ."
+            ? t("shell.loadCloudError")
+            : t("shell.loadLocalError")
       );
     } finally {
       setLoadingData(false);
     }
-  }, [isReadyToUse, session]);
+  }, [isReadyToUse, session, t]);
 
   useEffect(() => {
     if (isReadyToUse) {
@@ -234,11 +236,16 @@ export function App() {
         : new Date(latestDatedTx.date_time);
 
     const activeMonthKey = getFinancialPeriodKey(referenceDate, startDay);
-    const activeMonthLabel = formatFinancialPeriodLabel(activeMonthKey, startDay);
+    const activeMonthLabel = formatFinancialPeriodLabel(
+      activeMonthKey,
+      startDay,
+      lang
+    );
 
     const periodOptions = {
       startDayOfMonth: startDay,
       treatTransfersAsIncomeExpense: settings.treatTransfersAsIncomeExpense,
+      lang,
     };
 
     const monthly = computeMonthlySummary(
@@ -285,7 +292,7 @@ export function App() {
       budgetsProgress,
       categoryUsage,
     };
-  }, [bundle, settings.startDayOfMonth, settings.treatTransfersAsIncomeExpense]);
+  }, [bundle, settings.startDayOfMonth, settings.treatTransfersAsIncomeExpense, lang]);
 
   function cycleTheme() {
     const nextMap: Record<ThemeMode, ThemeMode> = {
@@ -323,10 +330,15 @@ export function App() {
         displayName={settings.displayName}
         subtitle={
           computed && bundle
-            ? `${computed.activeMonthLabel} • ${computed.validTransactions.length.toLocaleString(
-                "vi-VN"
-              )} giao dịch (${storageMode === "cloud" ? "Cloud" : "Offline"})`
-            : "Đang tải dữ liệu..."
+            ? t("shell.subtitle", {
+                period: computed.activeMonthLabel,
+                count: computed.validTransactions.length.toLocaleString(locale),
+                mode:
+                  storageMode === "cloud"
+                    ? t("shell.modeCloud")
+                    : t("shell.modeOffline"),
+              })
+            : t("common.loadingData")
         }
         theme={settings.theme}
         onCycleTheme={cycleTheme}
@@ -367,7 +379,7 @@ export function App() {
             <EmptyState
               icon={AlertTriangle}
               variant="error"
-              title="Không thể tải dữ liệu"
+              title={t("shell.loadErrorTitle")}
               description={dataError}
               action={
                 <Button
@@ -377,7 +389,7 @@ export function App() {
                   onClick={() => void loadData()}
                 >
                   <RefreshCw className="size-3.5" />
-                  Thử lại
+                  {t("common.retry")}
                 </Button>
               }
             />

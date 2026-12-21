@@ -27,6 +27,7 @@ import {
   HIDDEN_AMOUNT_MASK,
 } from "@/lib/format";
 import { useSettings } from "@/lib/settings";
+import { useI18n } from "@/lib/i18n";
 import { OverviewCharts } from "@/components/OverviewCharts";
 import { IvyColorBadge, IvyIcon } from "@/components/IvyIcon";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -84,6 +85,7 @@ export function OverviewView({
   const {
     settings: { defaultCurrency, hideBalance, hideIncome },
   } = useSettings();
+  const { lang, t } = useI18n();
   const accountMap = new Map(accounts.map((a) => [a.id, a]));
   const categoryMap = new Map(categories.map((c) => [c.id, c]));
   const recentTransactions = transactions
@@ -97,16 +99,26 @@ export function OverviewView({
         <Card className="border-primary/30 bg-gradient-to-br from-primary to-primary/80 text-primary-foreground shadow-md">
           <CardContent className="p-5">
             <div className="flex items-center justify-between text-primary-foreground/80 text-xs mb-2">
-              <span>Số dư khả dụng</span>
+              <span>{t("overview.availableBalance")}</span>
               <Wallet className="size-4 text-primary-foreground" />
             </div>
             <div className="font-mono text-2xl font-bold tracking-tight tabular-nums">
-              {formatDisplayAmount(availableBalance, defaultCurrency, hideBalance)}
+              {formatDisplayAmount(
+                availableBalance,
+                defaultCurrency,
+                hideBalance,
+                lang
+              )}
             </div>
             <p className="text-xs text-primary-foreground/80 mt-1.5">
-              Tổng tài sản:{" "}
+              {t("overview.totalNetWorth")}{" "}
               <span className="font-mono text-primary-foreground font-semibold tabular-nums">
-                {formatDisplayAmount(totalNetWorth, defaultCurrency, hideBalance)}
+                {formatDisplayAmount(
+                  totalNetWorth,
+                  defaultCurrency,
+                  hideBalance,
+                  lang
+                )}
               </span>
             </p>
           </CardContent>
@@ -115,14 +127,22 @@ export function OverviewView({
         <Card>
           <CardContent className="p-5">
             <div className="flex items-center justify-between text-muted-foreground text-xs mb-2">
-              <span>Tiết kiệm &amp; Tích lũy</span>
+              <span>{t("overview.savingsTitle")}</span>
               <PiggyBank className="size-4 text-saving" />
             </div>
             <div className="font-mono text-2xl font-bold tracking-tight tabular-nums text-saving">
-              {formatDisplayAmount(savingBalance, defaultCurrency, hideBalance)}
+              {formatDisplayAmount(
+                savingBalance,
+                defaultCurrency,
+                hideBalance,
+                lang
+              )}
             </div>
             <p className="text-xs text-muted-foreground mt-1.5">
-              {accountsWithBalance.filter((a) => !a.include_in_balance).length} ví tiết kiệm
+              {t("overview.savingAccountsCount", {
+                count: accountsWithBalance.filter((a) => !a.include_in_balance)
+                  .length,
+              })}
             </p>
           </CardContent>
         </Card>
@@ -130,16 +150,23 @@ export function OverviewView({
         <Card>
           <CardContent className="p-5">
             <div className="flex items-center justify-between text-muted-foreground text-xs mb-2">
-              <span>Thu nhập ({activeMonthLabel})</span>
+              <span>
+                {t("overview.incomeTitle", { period: activeMonthLabel })}
+              </span>
               <TrendingUp className="size-4 text-income" />
             </div>
             <div className="font-mono text-2xl font-bold tracking-tight tabular-nums text-income">
               {hideBalance || hideIncome
                 ? HIDDEN_AMOUNT_MASK
-                : `+${formatDisplayAmount(monthly.income, defaultCurrency, false)}`}
+                : `+${formatDisplayAmount(
+                    monthly.income,
+                    defaultCurrency,
+                    false,
+                    lang
+                  )}`}
             </div>
             <p className="text-xs text-muted-foreground mt-1.5">
-              Tỷ lệ tiết kiệm:{" "}
+              {t("overview.savingsRate")}{" "}
               <span className="font-mono text-foreground font-semibold tabular-nums">
                 {hideIncome ? HIDDEN_AMOUNT_MASK : `${monthly.savingsRate}%`}
               </span>
@@ -150,16 +177,23 @@ export function OverviewView({
         <Card>
           <CardContent className="p-5">
             <div className="flex items-center justify-between text-muted-foreground text-xs mb-2">
-              <span>Chi tiêu ({activeMonthLabel})</span>
+              <span>
+                {t("overview.expenseTitle", { period: activeMonthLabel })}
+              </span>
               <TrendingDown className="size-4 text-expense" />
             </div>
             <div className="font-mono text-2xl font-bold tracking-tight tabular-nums text-expense">
               {hideBalance
                 ? HIDDEN_AMOUNT_MASK
-                : `-${formatDisplayAmount(monthly.expense, defaultCurrency, false)}`}
+                : `-${formatDisplayAmount(
+                    monthly.expense,
+                    defaultCurrency,
+                    false,
+                    lang
+                  )}`}
             </div>
             <p className="text-xs text-muted-foreground mt-1.5">
-              Dòng tiền ròng:{" "}
+              {t("overview.netCashFlow")}{" "}
               <span
                 className={cn(
                   "font-mono font-semibold tabular-nums",
@@ -171,7 +205,8 @@ export function OverviewView({
                   : `${monthly.net >= 0 ? "+" : ""}${formatDisplayAmount(
                       monthly.net,
                       defaultCurrency,
-                      false
+                      false,
+                      lang
                     )}`}
               </span>
             </p>
@@ -184,15 +219,17 @@ export function OverviewView({
         <Card className="lg:col-span-2">
           <CardHeader className="pb-4">
             <CardTitle>
-              Danh sách Tài khoản ({accountsWithBalance.length})
+              {t("overview.accountsHeader", {
+                count: accountsWithBalance.length,
+              })}
             </CardTitle>
           </CardHeader>
           <CardContent>
             {accountsWithBalance.length === 0 ? (
               <EmptyState
                 icon={Wallet}
-                title="Chưa có tài khoản nào"
-                description="Tạo tài khoản trong mục Quản lý để bắt đầu theo dõi số dư."
+                title={t("overview.noAccountsTitle")}
+                description={t("overview.noAccountsDesc")}
                 className="py-8"
               />
             ) : (
@@ -240,7 +277,7 @@ export function OverviewView({
                                   : "rgba(9,9,10,0.14)",
                             }}
                           >
-                            Saving
+                            {t("overview.savingBadge")}
                           </span>
                         )}
                       </div>
@@ -248,7 +285,8 @@ export function OverviewView({
                         {formatDisplayAmount(
                           acc.balance,
                           acc.currency || defaultCurrency,
-                          hideBalance
+                          hideBalance,
+                          lang
                         )}
                       </div>
                     </div>
@@ -261,15 +299,15 @@ export function OverviewView({
 
         <Card>
           <CardHeader className="flex-row items-center justify-between pb-4">
-            <CardTitle>Ngân sách</CardTitle>
+            <CardTitle>{t("overview.budgetsTitle")}</CardTitle>
             <Target className="size-4 text-warning" />
           </CardHeader>
           <CardContent>
             {budgetsProgress.length === 0 ? (
               <EmptyState
                 icon={Target}
-                title="Chưa có ngân sách"
-                description="Thiết lập hạn mức chi tiêu theo tháng trong mục Quản lý."
+                title={t("overview.noBudgetsTitle")}
+                description={t("overview.noBudgetsDesc")}
                 className="py-8"
               />
             ) : (
@@ -304,15 +342,21 @@ export function OverviewView({
                       </div>
                       <div className="flex items-center justify-between text-xs text-muted-foreground font-mono tabular-nums">
                         <span>
-                          Đã chi:{" "}
-                          {formatDisplayAmount(spent, defaultCurrency, hideBalance)}
+                          {t("overview.spent")}{" "}
+                          {formatDisplayAmount(
+                            spent,
+                            defaultCurrency,
+                            hideBalance,
+                            lang
+                          )}
                         </span>
                         <span>
-                          Hạn mức:{" "}
+                          {t("overview.limit")}{" "}
                           {formatDisplayAmount(
                             Number(budget.amount),
                             defaultCurrency,
-                            hideBalance
+                            hideBalance,
+                            lang
                           )}
                         </span>
                       </div>
@@ -335,7 +379,7 @@ export function OverviewView({
       {/* Recent Transactions */}
       <Card>
         <CardHeader className="flex-row items-center justify-between gap-4 pb-4">
-          <CardTitle>Giao dịch gần đây (15 mới nhất)</CardTitle>
+          <CardTitle>{t("overview.recentTxTitle")}</CardTitle>
           <Button
             type="button"
             variant="link"
@@ -343,7 +387,7 @@ export function OverviewView({
             onClick={onNavigateTransactions}
             className="h-auto p-0 text-xs"
           >
-            Xem tất cả &amp; Thêm giao dịch
+            {t("overview.viewAllTx")}
             <ArrowRight className="size-3.5" />
           </Button>
         </CardHeader>
@@ -352,19 +396,21 @@ export function OverviewView({
           {recentTransactions.length === 0 ? (
             <EmptyState
               icon={ReceiptText}
-              title="Chưa có giao dịch nào"
-              description="Nhấn phím N hoặc nút Thêm giao dịch ở thanh bên để ghi chép khoản đầu tiên."
+              title={t("overview.noTxTitle")}
+              description={t("overview.noTxDesc")}
               className="py-10"
             />
           ) : (
             <Table>
               <TableHeader>
                 <TableRow className="hover:bg-transparent">
-                  <TableHead className="pl-0">Thời gian</TableHead>
-                  <TableHead>Nội dung</TableHead>
-                  <TableHead>Danh mục</TableHead>
-                  <TableHead>Tài khoản</TableHead>
-                  <TableHead className="pr-0 text-right">Số tiền</TableHead>
+                  <TableHead className="pl-0">{t("overview.colTime")}</TableHead>
+                  <TableHead>{t("overview.colContent")}</TableHead>
+                  <TableHead>{t("overview.colCategory")}</TableHead>
+                  <TableHead>{t("overview.colAccount")}</TableHead>
+                  <TableHead className="pr-0 text-right">
+                    {t("overview.colAmount")}
+                  </TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -385,7 +431,7 @@ export function OverviewView({
                       className="cursor-pointer"
                     >
                       <TableCell className="pl-0 text-xs text-muted-foreground whitespace-nowrap">
-                        {formatDateTimeVi(tx.date_time)}
+                        {formatDateTimeVi(tx.date_time, lang)}
                       </TableCell>
                       <TableCell>
                         <div className="flex items-center gap-2">
@@ -420,7 +466,9 @@ export function OverviewView({
                             {cat.name}
                           </span>
                         ) : (
-                          <span className="text-xs text-muted-foreground">—</span>
+                          <span className="text-xs text-muted-foreground">
+                            {t("common.none")}
+                          </span>
                         )}
                       </TableCell>
                       <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
@@ -449,7 +497,8 @@ export function OverviewView({
                             }${formatDisplayAmount(
                               amt,
                               acc?.currency || defaultCurrency,
-                              false
+                              false,
+                              lang
                             )}`}
                       </TableCell>
                     </TableRow>

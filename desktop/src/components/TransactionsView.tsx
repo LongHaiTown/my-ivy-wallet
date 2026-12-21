@@ -28,6 +28,7 @@ import {
   HIDDEN_AMOUNT_MASK,
 } from "@/lib/format";
 import { useSettings } from "@/lib/settings";
+import { useI18n } from "@/lib/i18n";
 import { IvyColorBadge } from "@/components/IvyIcon";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -81,6 +82,7 @@ export function TransactionsView({
       treatTransfersAsIncomeExpense,
     },
   } = useSettings();
+  const { lang, locale, t } = useI18n();
   const [search, setSearch] = useState("");
   const [monthFilter, setMonthFilter] = useState("ALL");
   const [typeFilter, setTypeFilter] = useState("ALL");
@@ -208,14 +210,14 @@ export function TransactionsView({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h2 className="text-lg font-bold tracking-tight text-foreground">
-            Danh sách Giao dịch
+            {t("tx.header")}
           </h2>
           <p className="text-xs text-muted-foreground">
-            Tìm kiếm, lọc đa tiêu chí và chỉnh sửa trực tiếp (nhấn phím{" "}
+            {t("tx.subtitlePrefix")}{" "}
             <kbd className="rounded-md bg-secondary border border-border px-1.5 py-0.5 font-mono text-[10px] font-semibold text-foreground">
               N
             </kbd>{" "}
-            để thêm nhanh)
+            {t("tx.subtitleSuffix")}
           </p>
         </div>
 
@@ -226,7 +228,7 @@ export function TransactionsView({
           className="shrink-0"
         >
           <Plus className="size-4" />
-          Thêm giao dịch
+          {t("tx.addButton")}
         </Button>
       </div>
 
@@ -243,7 +245,7 @@ export function TransactionsView({
                   setSearch(e.target.value);
                   setPage(1);
                 }}
-                placeholder="Tìm tiêu đề, ghi chú, danh mục..."
+                placeholder={t("tx.searchPlaceholder")}
                 className="pl-9 text-xs"
               />
             </div>
@@ -260,11 +262,11 @@ export function TransactionsView({
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="ALL">
-                  {startDayOfMonth > 1 ? "Tất cả các kỳ" : "Tất cả các tháng"}
+                  {startDayOfMonth > 1 ? t("tx.allPeriods") : t("tx.allMonths")}
                 </SelectItem>
                 {monthOptions.map((m) => (
                   <SelectItem key={m} value={m}>
-                    {formatFinancialPeriodLabel(m, startDayOfMonth)}
+                    {formatFinancialPeriodLabel(m, startDayOfMonth, lang)}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -281,10 +283,10 @@ export function TransactionsView({
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="ALL">Mọi loại GD</SelectItem>
-                <SelectItem value="EXPENSE">Chi tiêu</SelectItem>
-                <SelectItem value="INCOME">Thu nhập</SelectItem>
-                <SelectItem value="TRANSFER">Chuyển khoản</SelectItem>
+                <SelectItem value="ALL">{t("tx.allTypes")}</SelectItem>
+                <SelectItem value="EXPENSE">{t("tx.typeExpense")}</SelectItem>
+                <SelectItem value="INCOME">{t("tx.typeIncome")}</SelectItem>
+                <SelectItem value="TRANSFER">{t("tx.typeTransfer")}</SelectItem>
               </SelectContent>
             </Select>
 
@@ -299,7 +301,7 @@ export function TransactionsView({
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="ALL">Tất cả tài khoản</SelectItem>
+                <SelectItem value="ALL">{t("tx.allAccounts")}</SelectItem>
                 {accounts.map((a) => (
                   <SelectItem key={a.id} value={a.id}>
                     {a.name}
@@ -319,8 +321,8 @@ export function TransactionsView({
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="ALL">Tất cả danh mục</SelectItem>
-                <SelectItem value="NONE">Chưa phân loại</SelectItem>
+                <SelectItem value="ALL">{t("tx.allCategories")}</SelectItem>
+                <SelectItem value="NONE">{t("common.uncategorized")}</SelectItem>
                 {categories.map((c) => (
                   <SelectItem key={c.id} value={c.id}>
                     {c.name}
@@ -333,7 +335,9 @@ export function TransactionsView({
           {/* Tag pills + Reset + Filtered Summary */}
           <div className="flex flex-wrap items-center justify-between gap-3 pt-2.5 border-t border-border">
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-[11px] text-muted-foreground mr-1">Tag:</span>
+              <span className="text-[11px] text-muted-foreground mr-1">
+                {t("tx.tagLabel")}
+              </span>
               <button
                 type="button"
                 onClick={() => {
@@ -347,24 +351,24 @@ export function TransactionsView({
                     : "border-border bg-secondary/60 text-muted-foreground hover:text-foreground"
                 )}
               >
-                Tất cả
+                {t("common.all")}
               </button>
-              {tags.map((t) => (
+              {tags.map((tItem) => (
                 <button
-                  key={t.id}
+                  key={tItem.id}
                   type="button"
                   onClick={() => {
-                    setTagFilter(tagFilter === t.id ? "ALL" : t.id);
+                    setTagFilter(tagFilter === tItem.id ? "ALL" : tItem.id);
                     setPage(1);
                   }}
                   className={cn(
                     "rounded-full px-2.5 py-0.5 text-[11px] font-semibold border transition-colors cursor-pointer",
-                    tagFilter === t.id
+                    tagFilter === tItem.id
                       ? "border-primary bg-primary/15 text-primary"
                       : "border-border bg-secondary/60 text-muted-foreground hover:text-foreground"
                   )}
                 >
-                  #{t.name}
+                  #{tItem.name}
                 </button>
               ))}
 
@@ -377,36 +381,38 @@ export function TransactionsView({
                   className="h-6 px-2 text-[11px] text-warning hover:text-warning"
                 >
                   <RotateCcw className="size-3" />
-                  Xóa lọc
+                  {t("tx.clearFilters")}
                 </Button>
               )}
             </div>
 
             <div className="flex flex-wrap items-center gap-4 text-xs font-mono tabular-nums">
               <span className="text-muted-foreground font-sans">
-                Khớp:{" "}
+                {t("tx.matched")}{" "}
                 <strong className="font-mono text-foreground">
-                  {filtered.length.toLocaleString("vi-VN")}
+                  {filtered.length.toLocaleString(locale)}
                 </strong>
               </span>
               <span className="text-income font-semibold">
-                Thu:{" "}
+                {t("tx.summaryIncome")}{" "}
                 {hideBalance || hideIncome
                   ? HIDDEN_AMOUNT_MASK
                   : `+${formatDisplayAmount(
                       summary.income,
                       defaultCurrency,
-                      false
+                      false,
+                      lang
                     )}`}
               </span>
               <span className="text-expense font-semibold">
-                Chi:{" "}
+                {t("tx.summaryExpense")}{" "}
                 {hideBalance
                   ? HIDDEN_AMOUNT_MASK
                   : `-${formatDisplayAmount(
                       summary.expense,
                       defaultCurrency,
-                      false
+                      false,
+                      lang
                     )}`}
               </span>
               <span
@@ -415,13 +421,14 @@ export function TransactionsView({
                   summary.net >= 0 ? "text-income" : "text-expense"
                 )}
               >
-                Ròng:{" "}
+                {t("tx.summaryNet")}{" "}
                 {hideBalance || hideIncome
                   ? HIDDEN_AMOUNT_MASK
                   : `${summary.net >= 0 ? "+" : ""}${formatDisplayAmount(
                       summary.net,
                       defaultCurrency,
-                      false
+                      false,
+                      lang
                     )}`}
               </span>
             </div>
@@ -437,13 +444,13 @@ export function TransactionsView({
               icon={ReceiptText}
               title={
                 hasActiveFilter
-                  ? "Không tìm thấy giao dịch khớp bộ lọc"
-                  : "Chưa có giao dịch nào"
+                  ? t("tx.emptyFilteredTitle")
+                  : t("tx.emptyAllTitle")
               }
               description={
                 hasActiveFilter
-                  ? "Thử điều chỉnh từ khóa tìm kiếm hoặc đặt lại các bộ lọc đang chọn."
-                  : "Bắt đầu ghi lại thu chi để theo dõi dòng tiền của bạn."
+                  ? t("tx.emptyFilteredDesc")
+                  : t("tx.emptyAllDesc")
               }
               action={
                 hasActiveFilter ? (
@@ -454,7 +461,7 @@ export function TransactionsView({
                     onClick={resetFilters}
                   >
                     <RotateCcw className="size-3.5" />
-                    Xóa bộ lọc
+                    {t("tx.clearFilters")}
                   </Button>
                 ) : (
                   <Button
@@ -464,7 +471,7 @@ export function TransactionsView({
                     onClick={onAddTransaction}
                   >
                     <Plus className="size-3.5" />
-                    Thêm giao dịch đầu tiên
+                    {t("tx.addFirstButton")}
                   </Button>
                 )
               }
@@ -474,12 +481,16 @@ export function TransactionsView({
           <Table>
             <TableHeader>
               <TableRow className="bg-secondary/50 hover:bg-secondary/50">
-                <TableHead className="pl-4">Thời gian</TableHead>
-                <TableHead>Nội dung</TableHead>
-                <TableHead>Danh mục</TableHead>
-                <TableHead>Tài khoản</TableHead>
-                <TableHead className="text-right">Số tiền</TableHead>
-                <TableHead className="pr-4 text-right">Thao tác</TableHead>
+                <TableHead className="pl-4">{t("overview.colTime")}</TableHead>
+                <TableHead>{t("overview.colContent")}</TableHead>
+                <TableHead>{t("overview.colCategory")}</TableHead>
+                <TableHead>{t("overview.colAccount")}</TableHead>
+                <TableHead className="text-right">
+                  {t("overview.colAmount")}
+                </TableHead>
+                <TableHead className="pr-4 text-right">
+                  {t("tx.colActions")}
+                </TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -493,7 +504,7 @@ export function TransactionsView({
                   : undefined;
                 const txTags = (txTagsMap[tx.id] ?? [])
                   .map((tid) => tagMap.get(tid))
-                  .filter((t): t is TagRow => Boolean(t));
+                  .filter((tagItem): tagItem is TagRow => Boolean(tagItem));
                 const amt = Number(tx.amount) || 0;
 
                 return (
@@ -503,7 +514,7 @@ export function TransactionsView({
                     className="cursor-pointer"
                   >
                     <TableCell className="pl-4 text-xs text-muted-foreground whitespace-nowrap">
-                      {formatDateTimeVi(tx.date_time)}
+                      {formatDateTimeVi(tx.date_time, lang)}
                     </TableCell>
                     <TableCell>
                       <div className="flex items-center gap-2">
@@ -527,13 +538,13 @@ export function TransactionsView({
                       )}
                       {txTags.length > 0 && (
                         <div className="flex flex-wrap gap-1 mt-1">
-                          {txTags.map((t) => (
+                          {txTags.map((tagItem) => (
                             <Badge
-                              key={t.id}
+                              key={tagItem.id}
                               variant="default"
                               className="rounded-md px-1.5 py-0 text-[10px]"
                             >
-                              #{t.name}
+                              #{tagItem.name}
                             </Badge>
                           ))}
                         </div>
@@ -551,7 +562,9 @@ export function TransactionsView({
                           {cat.name}
                         </span>
                       ) : (
-                        <span className="text-xs text-muted-foreground">—</span>
+                        <span className="text-xs text-muted-foreground">
+                          {t("common.none")}
+                        </span>
                       )}
                     </TableCell>
                     <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
@@ -580,7 +593,8 @@ export function TransactionsView({
                           }${formatDisplayAmount(
                             amt,
                             acc?.currency || defaultCurrency,
-                            false
+                            false,
+                            lang
                           )}`}
                     </TableCell>
                     <TableCell
@@ -595,7 +609,7 @@ export function TransactionsView({
                         className="h-7 px-2.5 text-xs"
                       >
                         <Pencil className="size-3" />
-                        Sửa
+                        {t("common.edit")}
                       </Button>
                     </TableCell>
                   </TableRow>
@@ -608,10 +622,11 @@ export function TransactionsView({
         {/* Pagination */}
         <div className="flex items-center justify-between border-t border-border px-4 py-3 text-xs text-muted-foreground">
           <span>
-            Trang{" "}
-            <strong className="font-mono text-foreground">{safePage}</strong> /{" "}
-            <span className="font-mono">{totalPages}</span> (
-            {filtered.length.toLocaleString("vi-VN")} giao dịch)
+            {t("tx.pageInfo", {
+              page: safePage,
+              total: totalPages,
+              count: filtered.length.toLocaleString(locale),
+            })}
           </span>
           <div className="flex items-center gap-2">
             <Button
@@ -622,7 +637,7 @@ export function TransactionsView({
               onClick={() => setPage((p) => Math.max(1, p - 1))}
             >
               <ChevronLeft className="size-3.5" />
-              Trước
+              {t("tx.prev")}
             </Button>
             <Button
               type="button"
@@ -631,7 +646,7 @@ export function TransactionsView({
               disabled={safePage >= totalPages}
               onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
             >
-              Sau
+              {t("tx.next")}
               <ChevronRight className="size-3.5" />
             </Button>
           </div>

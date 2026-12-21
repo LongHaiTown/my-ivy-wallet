@@ -15,6 +15,7 @@ import {
 import type { Tables } from "@/types/database.types";
 import type { CloudTableCounts } from "@/lib/queries";
 import { useSettings } from "@/lib/settings";
+import { useI18n, type TranslationKey } from "@/lib/i18n";
 import { formatDateTimeVi, formatDisplayAmount } from "@/lib/format";
 import { exportBackupJson } from "@/lib/export";
 import {
@@ -57,7 +58,7 @@ interface Props {
 
 const FORMAT_BADGE: Record<
   ImportFormat,
-  { label: string; variant: BadgeProps["variant"] }
+  { label?: string; labelKey?: TranslationKey; variant: BadgeProps["variant"] }
 > = {
   ANDROID_BACKUP_JSON: {
     label: "Ivy Android Backup (.zip / .json)",
@@ -68,26 +69,26 @@ const FORMAT_BADGE: Record<
     variant: "default",
   },
   CSV_IVY_ANDROID: {
-    label: "CSV Ivy Android (15 cột)",
+    labelKey: "import.formatCsvAndroid",
     variant: "transfer",
   },
   CSV_DESKTOP: {
-    label: "CSV Desktop (11 cột)",
+    labelKey: "import.formatCsvDesktop",
     variant: "warning",
   },
 };
 
-const COUNT_LABELS: { key: keyof CloudTableCounts; label: string }[] = [
-  { key: "transactions", label: "Giao dịch" },
-  { key: "accounts", label: "Tài khoản" },
-  { key: "categories", label: "Danh mục" },
-  { key: "budgets", label: "Ngân sách" },
-  { key: "tags", label: "Thẻ (Tags)" },
-  { key: "tags_association", label: "Liên kết Tag" },
-  { key: "planned_payment_rules", label: "Định kỳ" },
-  { key: "loans", label: "Khoản vay" },
-  { key: "loan_records", label: "Lịch sử vay" },
-  { key: "exchange_rates", label: "Tỷ giá" },
+const COUNT_LABELS: { key: keyof CloudTableCounts; labelKey: TranslationKey }[] = [
+  { key: "transactions", labelKey: "table.transactions" },
+  { key: "accounts", labelKey: "table.accounts" },
+  { key: "categories", labelKey: "table.categories" },
+  { key: "budgets", labelKey: "table.budgets" },
+  { key: "tags", labelKey: "table.tags" },
+  { key: "tags_association", labelKey: "table.tags_association" },
+  { key: "planned_payment_rules", labelKey: "table.planned_payment_rules" },
+  { key: "loans", labelKey: "table.loans" },
+  { key: "loan_records", labelKey: "table.loan_records" },
+  { key: "exchange_rates", labelKey: "table.exchange_rates" },
 ];
 
 export function ImportWizardModal({
@@ -101,6 +102,7 @@ export function ImportWizardModal({
   const {
     settings: { defaultCurrency, hideBalance },
   } = useSettings();
+  const { lang, locale, t } = useI18n();
 
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
   const [dragging, setDragging] = useState(false);
@@ -120,7 +122,7 @@ export function ImportWizardModal({
 
   const [progress, setProgress] = useState<ImportProgress>({
     percent: 0,
-    stage: "Đang chuẩn bị...",
+    stage: t("import.preparing"),
   });
   const [result, setResult] = useState<ImportExecutionResult | null>(null);
   const [finishing, setFinishing] = useState(false);
@@ -147,9 +149,7 @@ export function ImportWizardModal({
       return {
         preview: null,
         error:
-          err instanceof Error
-            ? err.message
-            : "Không thể phân tích file sao lưu.",
+          err instanceof Error ? err.message : t("import.parseError"),
       };
     }
   }, [
@@ -160,6 +160,7 @@ export function ImportWizardModal({
     mode,
     mergeByName,
     defaultCurrency,
+    t,
   ]);
 
   function resetWizard() {
@@ -171,7 +172,7 @@ export function ImportWizardModal({
     setReplaceConfirmed(false);
     setShowSkippedDetails(false);
     setResult(null);
-    setProgress({ percent: 0, stage: "Đang chuẩn bị..." });
+    setProgress({ percent: 0, stage: t("import.preparing") });
   }
 
   function handleClose() {
@@ -203,9 +204,7 @@ export function ImportWizardModal({
       setStep(2);
     } catch (err) {
       setParseError(
-        err instanceof Error
-          ? err.message
-          : "Không thể phân tích file được chọn."
+        err instanceof Error ? err.message : t("import.parseError")
       );
     }
   }
@@ -219,7 +218,7 @@ export function ImportWizardModal({
       processLoadedFile(loaded);
     } catch (err) {
       setParseError(
-        err instanceof Error ? err.message : "Không thể đọc file được chọn."
+        err instanceof Error ? err.message : t("import.readError")
       );
     } finally {
       setReadingFile(false);
@@ -238,7 +237,7 @@ export function ImportWizardModal({
       processLoadedFile(loaded);
     } catch (err) {
       setParseError(
-        err instanceof Error ? err.message : "Không thể đọc file kéo thả."
+        err instanceof Error ? err.message : t("import.dropError")
       );
     } finally {
       setReadingFile(false);
@@ -258,7 +257,7 @@ export function ImportWizardModal({
     if (!previewState.preview) return;
     if (mode === "replace" && !replaceConfirmed) return;
     setStep(3);
-    setProgress({ percent: 2, stage: "Đang bắt đầu nhập dữ liệu..." });
+    setProgress({ percent: 2, stage: t("import.starting") });
     const execRes = await executeImport(previewState.preview, mode, setProgress);
     setResult(execRes);
     setStep(4);
@@ -290,28 +289,29 @@ export function ImportWizardModal({
         className="max-w-3xl max-h-[90vh] overflow-y-auto space-y-1"
       >
         <DialogHeader>
-          <DialogTitle className="text-lg">
-            Nhập &amp; Khôi phục dữ liệu
-          </DialogTitle>
+          <DialogTitle className="text-lg">{t("import.title")}</DialogTitle>
           <DialogDescription>
-            Bước {step}/4 —{" "}
-            {step === 1
-              ? "Chọn file sao lưu hoặc CSV"
-              : step === 2
-                ? "Xem trước & Kiểm tra khóa ngoại (Dry-run)"
-                : step === 3
-                  ? "Đang ghi dữ liệu theo 4 tầng Dependency Order"
-                  : "Kết quả nhập dữ liệu"}
+            {t("import.stepLabel", {
+              step,
+              desc:
+                step === 1
+                  ? t("import.step1Desc")
+                  : step === 2
+                    ? t("import.step2Desc")
+                    : step === 3
+                      ? t("import.step3Desc")
+                      : t("import.step4Desc"),
+            })}
           </DialogDescription>
         </DialogHeader>
 
         {/* Stepper Bar */}
         <div className="grid grid-cols-4 gap-2 pt-1">
           {[
-            { n: 1, label: "1. Chọn file" },
-            { n: 2, label: "2. Xem trước" },
-            { n: 3, label: "3. Thực thi" },
-            { n: 4, label: "4. Kết quả" },
+            { n: 1, label: t("import.stepper1") },
+            { n: 2, label: t("import.stepper2") },
+            { n: 3, label: t("import.stepper3") },
+            { n: 4, label: t("import.stepper4") },
           ].map((s) => (
             <div
               key={s.n}
@@ -348,12 +348,10 @@ export function ImportWizardModal({
             >
               <UploadCloud className="size-10 mx-auto text-primary mb-3" />
               <div className="text-sm font-bold text-foreground">
-                Kéo thả file vào đây hoặc chọn từ máy tính
+                {t("import.dropTitle")}
               </div>
               <p className="text-xs text-muted-foreground mt-1 mb-4">
-                Hỗ trợ tự động nhận diện <code>.zip</code> (UTF-16 Android),{" "}
-                <code>.json</code> (Android &amp; Desktop) và <code>.csv</code>{" "}
-                (Ivy 15 cột &amp; Desktop 11 cột)
+                {t("import.dropDesc")}
               </p>
               <Button
                 type="button"
@@ -365,7 +363,7 @@ export function ImportWizardModal({
                 ) : (
                   <UploadCloud className="size-4" />
                 )}
-                Chọn file (.zip, .json, .csv)
+                {t("import.pickButton")}
               </Button>
             </div>
 
@@ -379,28 +377,28 @@ export function ImportWizardModal({
               <div className="rounded-xl border border-border bg-secondary/40 p-3.5 space-y-1">
                 <div className="flex items-center gap-2 font-bold text-income">
                   <FileArchive className="size-4" />
-                  <span>Backup Android (.zip)</span>
+                  <span>{t("import.cardZipTitle")}</span>
                 </div>
                 <p className="text-muted-foreground">
-                  Tự giải nén <code>data*.json</code> mã hóa UTF-16 từ app Ivy Wallet Android.
+                  {t("import.cardZipDesc")}
                 </p>
               </div>
               <div className="rounded-xl border border-border bg-secondary/40 p-3.5 space-y-1">
                 <div className="flex items-center gap-2 font-bold text-primary">
                   <FileJson className="size-4" />
-                  <span>Backup JSON (.json)</span>
+                  <span>{t("import.cardJsonTitle")}</span>
                 </div>
                 <p className="text-muted-foreground">
-                  Đọc cả schema Android (camelCase) và schema Desktop 10 bảng (snake_case).
+                  {t("import.cardJsonDesc")}
                 </p>
               </div>
               <div className="rounded-xl border border-border bg-secondary/40 p-3.5 space-y-1">
                 <div className="flex items-center gap-2 font-bold text-transfer">
                   <FileSpreadsheet className="size-4" />
-                  <span>CSV Ivy Wallet (.csv)</span>
+                  <span>{t("import.cardCsvTitle")}</span>
                 </div>
                 <p className="text-muted-foreground">
-                  Hỗ trợ CSV Android 15 cột và CSV Desktop 11 cột (tự tạo tài khoản/danh mục mới).
+                  {t("import.cardCsvDesc")}
                 </p>
               </div>
             </div>
@@ -412,26 +410,30 @@ export function ImportWizardModal({
           <div className="space-y-4 pt-2">
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-secondary/40 px-4 py-3">
               <div className="text-xs">
-                <span className="text-muted-foreground">File: </span>
+                <span className="text-muted-foreground">
+                  {t("import.fileLabel")}{" "}
+                </span>
                 <strong className="text-foreground">{preview.fileName}</strong>
               </div>
               <Badge variant={FORMAT_BADGE[preview.detectedFormat].variant}>
-                {FORMAT_BADGE[preview.detectedFormat].label}
+                {FORMAT_BADGE[preview.detectedFormat].labelKey
+                  ? t(FORMAT_BADGE[preview.detectedFormat].labelKey!)
+                  : FORMAT_BADGE[preview.detectedFormat].label}
               </Badge>
             </div>
 
             {/* Table counts */}
             <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
-              {COUNT_LABELS.map(({ key, label }) => (
+              {COUNT_LABELS.map(({ key, labelKey }) => (
                 <div
                   key={key}
                   className="rounded-xl border border-border bg-secondary/30 px-3 py-2"
                 >
                   <div className="text-[10px] text-muted-foreground">
-                    {label}
+                    {t(labelKey)}
                   </div>
                   <div className="font-mono text-sm font-bold tabular-nums text-foreground">
-                    {preview.counts[key].toLocaleString("vi-VN")}
+                    {preview.counts[key].toLocaleString(locale)}
                   </div>
                 </div>
               ))}
@@ -441,13 +443,11 @@ export function ImportWizardModal({
               preview.newEntities.categories > 0 ||
               preview.newEntities.tags > 0) && (
               <div className="rounded-xl border border-transfer/35 bg-transfer/10 px-4 py-2.5 text-xs text-transfer">
-                CSV sẽ tự tạo mới:{" "}
-                <strong className="font-mono">{preview.newEntities.accounts}</strong>{" "}
-                tài khoản,{" "}
-                <strong className="font-mono">{preview.newEntities.categories}</strong>{" "}
-                danh mục,{" "}
-                <strong className="font-mono">{preview.newEntities.tags}</strong>{" "}
-                thẻ (tags) chưa có.
+                {t("import.csvWillCreate", {
+                  accounts: preview.newEntities.accounts,
+                  categories: preview.newEntities.categories,
+                  tags: preview.newEntities.tags,
+                })}
               </div>
             )}
 
@@ -476,8 +476,10 @@ export function ImportWizardModal({
                         <ChevronDown className="size-3.5" />
                       )}
                       {showSkippedDetails
-                        ? "Ẩn chi tiết dòng bỏ qua"
-                        : `Xem ${preview.skippedRows.length} dòng bỏ qua`}
+                        ? t("import.hideSkipped")
+                        : t("import.showSkipped", {
+                            count: preview.skippedRows.length,
+                          })}
                     </button>
                     {showSkippedDetails && (
                       <div className="mt-2 max-h-32 overflow-y-auto rounded-lg border border-border bg-card p-2 text-[11px] space-y-1">
@@ -492,7 +494,9 @@ export function ImportWizardModal({
                         ))}
                         {preview.skippedRows.length > 50 && (
                           <div className="text-muted-foreground">
-                            ... và {preview.skippedRows.length - 50} dòng khác.
+                            {t("import.moreSkipped", {
+                              count: preview.skippedRows.length - 50,
+                            })}
                           </div>
                         )}
                       </div>
@@ -519,12 +523,12 @@ export function ImportWizardModal({
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-bold text-foreground">
-                    Gộp / Cập nhật (Khuyến nghị)
+                    {t("import.modeMergeTitle")}
                   </span>
-                  <Badge variant="income">An toàn</Badge>
+                  <Badge variant="income">{t("import.modeMergeBadge")}</Badge>
                 </div>
                 <p className="text-[11px] text-muted-foreground mt-1">
-                  Giữ dữ liệu hiện có, cập nhật bản ghi trùng UUID và thêm bản ghi mới.
+                  {t("import.modeMergeDesc")}
                 </p>
               </button>
 
@@ -540,12 +544,14 @@ export function ImportWizardModal({
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-bold text-foreground">
-                    Thay thế toàn bộ (Replace)
+                    {t("import.modeReplaceTitle")}
                   </span>
-                  <Badge variant="destructive">Cẩn trọng</Badge>
+                  <Badge variant="destructive">
+                    {t("import.modeReplaceBadge")}
+                  </Badge>
                 </div>
                 <p className="text-[11px] text-muted-foreground mt-1">
-                  Xóa mềm toàn bộ dữ liệu hiện tại rồi mới nhập dữ liệu từ file.
+                  {t("import.modeReplaceDesc")}
                 </p>
               </button>
             </div>
@@ -560,9 +566,7 @@ export function ImportWizardModal({
                     onChange={(e) => setMergeByName(e.target.checked)}
                     className="size-4 accent-primary"
                   />
-                  <span>
-                    Gộp Tài khoản / Danh mục / Tag trùng tên với dữ liệu hiện có (tránh tạo trùng lặp)
-                  </span>
+                  <span>{t("import.mergeByNameLabel")}</span>
                 </label>
               )}
 
@@ -570,7 +574,7 @@ export function ImportWizardModal({
               <div className="rounded-xl border border-destructive/40 bg-destructive/10 p-3.5 space-y-2.5">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                   <span className="text-xs text-destructive font-medium">
-                    Nên sao lưu dữ liệu hiện tại trước khi thay thế toàn bộ.
+                    {t("import.replaceWarn")}
                   </span>
                   <Button
                     type="button"
@@ -585,7 +589,7 @@ export function ImportWizardModal({
                     ) : (
                       <Download className="size-3.5" />
                     )}
-                    Sao lưu JSON trước
+                    {t("import.backupFirstBtn")}
                   </Button>
                 </div>
                 <label className="flex items-center gap-2 text-xs text-foreground cursor-pointer">
@@ -595,9 +599,7 @@ export function ImportWizardModal({
                     onChange={(e) => setReplaceConfirmed(e.target.checked)}
                     className="size-4 accent-destructive"
                   />
-                  <span>
-                    Tôi hiểu dữ liệu hiện tại sẽ bị đánh dấu xóa mềm trước khi nhập.
-                  </span>
+                  <span>{t("import.replaceConfirmLabel")}</span>
                 </label>
               </div>
             )}
@@ -606,17 +608,23 @@ export function ImportWizardModal({
             {preview.sampleTransactions.length > 0 && (
               <div className="rounded-xl border border-border overflow-hidden">
                 <div className="bg-secondary/60 px-3 py-2 text-[11px] font-bold text-foreground/85">
-                  Xem trước 10 giao dịch mới nhất sẽ nhập
+                  {t("import.sampleHeader")}
                 </div>
                 <div className="max-h-48 overflow-y-auto">
                   <Table className="text-xs">
                     <TableHeader>
                       <TableRow className="hover:bg-transparent">
-                        <TableHead className="h-8 text-[11px]">Thời gian</TableHead>
-                        <TableHead className="h-8 text-[11px]">Nội dung</TableHead>
-                        <TableHead className="h-8 text-[11px]">Tài khoản</TableHead>
+                        <TableHead className="h-8 text-[11px]">
+                          {t("overview.colTime")}
+                        </TableHead>
+                        <TableHead className="h-8 text-[11px]">
+                          {t("overview.colContent")}
+                        </TableHead>
+                        <TableHead className="h-8 text-[11px]">
+                          {t("overview.colAccount")}
+                        </TableHead>
                         <TableHead className="h-8 text-[11px] text-right">
-                          Số tiền
+                          {t("overview.colAmount")}
                         </TableHead>
                       </TableRow>
                     </TableHeader>
@@ -624,7 +632,7 @@ export function ImportWizardModal({
                       {preview.sampleTransactions.map((tx, idx) => (
                         <TableRow key={idx}>
                           <TableCell className="py-1.5 text-muted-foreground whitespace-nowrap">
-                            {formatDateTimeVi(tx.dateTime)}
+                            {formatDateTimeVi(tx.dateTime, lang)}
                           </TableCell>
                           <TableCell className="py-1.5 font-medium text-foreground">
                             {tx.title}
@@ -645,7 +653,8 @@ export function ImportWizardModal({
                             {formatDisplayAmount(
                               tx.amount,
                               defaultCurrency,
-                              hideBalance
+                              hideBalance,
+                              lang
                             )}
                           </TableCell>
                         </TableRow>
@@ -667,7 +676,7 @@ export function ImportWizardModal({
                   setParseError(null);
                 }}
               >
-                Chọn file khác
+                {t("import.chooseAnother")}
               </Button>
               <Button
                 type="button"
@@ -675,7 +684,7 @@ export function ImportWizardModal({
                 disabled={mode === "replace" && !replaceConfirmed}
                 onClick={() => void handleStartImport()}
               >
-                Bắt đầu nhập dữ liệu
+                {t("import.startImport")}
                 <ArrowRight className="size-3.5" />
               </Button>
             </div>
@@ -719,29 +728,27 @@ export function ImportWizardModal({
               )}
               <div className="text-xs space-y-0.5">
                 <div className="text-sm font-bold">
-                  {result.ok
-                    ? "Nhập dữ liệu thành công!"
-                    : "Nhập dữ liệu hoàn tất kèm một số lỗi"}
+                  {result.ok ? t("import.resultOk") : t("import.resultPartial")}
                 </div>
                 <div>
-                  Đã ghi dữ liệu theo 4 tầng Dependency Order.{" "}
+                  {t("import.resultSummary")}
                   {result.skippedCount > 0 &&
-                    `(Đã bỏ qua ${result.skippedCount} dòng không hợp lệ khi kiểm tra trước.)`}
+                    t("import.resultSkipped", { count: result.skippedCount })}
                 </div>
               </div>
             </div>
 
             <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
-              {COUNT_LABELS.map(({ key, label }) => (
+              {COUNT_LABELS.map(({ key, labelKey }) => (
                 <div
                   key={key}
                   className="rounded-xl border border-border bg-secondary/30 px-3 py-2"
                 >
                   <div className="text-[10px] text-muted-foreground">
-                    {label}
+                    {t(labelKey)}
                   </div>
                   <div className="font-mono text-sm font-bold tabular-nums text-foreground">
-                    {result.importedCounts[key].toLocaleString("vi-VN")}
+                    {result.importedCounts[key].toLocaleString(locale)}
                   </div>
                 </div>
               ))}
@@ -762,7 +769,7 @@ export function ImportWizardModal({
                 onClick={() => void handleDone()}
               >
                 {finishing && <Loader2 className="size-3.5 animate-spin" />}
-                Hoàn tất &amp; Làm mới dữ liệu
+                {t("import.finishButton")}
               </Button>
             </div>
           </div>
