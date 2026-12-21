@@ -19,12 +19,11 @@ import {
   RefreshCw,
   LogOut,
   Loader2,
-  CheckCircle2,
   ShieldAlert,
   Lock,
   Mail,
-  X,
 } from "lucide-react";
+import { toast } from "sonner";
 import {
   SUPPORTED_CURRENCIES,
   useSettings,
@@ -59,6 +58,30 @@ import {
   getFinancialPeriodKey,
 } from "@/lib/finance";
 import { ImportWizardModal } from "@/components/ImportWizardModal";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Badge } from "@/components/ui/badge";
+import { Switch } from "@/components/ui/switch";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { cn } from "@/lib/utils";
 
 interface Props {
   storageMode: DataStorageMode;
@@ -102,7 +125,7 @@ function getSupabaseHost(url: string): string {
   }
 }
 
-function ToggleSwitch({
+function SettingToggleRow({
   checked,
   onChange,
   label,
@@ -114,30 +137,14 @@ function ToggleSwitch({
   description?: string;
 }) {
   return (
-    <div className="flex items-center justify-between gap-4 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-variant)]/40 px-4 py-3">
+    <div className="flex items-center justify-between gap-4 rounded-xl border border-border bg-secondary/40 px-4 py-3">
       <div className="min-w-0">
-        <div className="text-sm font-semibold text-[var(--text-primary)]">
-          {label}
-        </div>
+        <div className="text-sm font-semibold text-foreground">{label}</div>
         {description && (
-          <p className="text-xs text-[var(--text-muted)] mt-0.5">{description}</p>
+          <p className="text-xs text-muted-foreground mt-0.5">{description}</p>
         )}
       </div>
-      <button
-        type="button"
-        role="switch"
-        aria-checked={checked}
-        onClick={() => onChange(!checked)}
-        className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition cursor-pointer ${
-          checked ? "bg-[#5C3DF5]" : "bg-[var(--border-strong)]"
-        }`}
-      >
-        <span
-          className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition ${
-            checked ? "translate-x-6" : "translate-x-1"
-          }`}
-        />
-      </button>
+      <Switch checked={checked} onCheckedChange={onChange} aria-label={label} />
     </div>
   );
 }
@@ -178,10 +185,9 @@ export function SettingsView({
     "csv-desktop" | "csv-android" | "json" | "android-zip" | null
   >(null);
   const [importModalOpen, setImportModalOpen] = useState(false);
-  const [notice, setNotice] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [resetDialogOpen, setResetDialogOpen] = useState(false);
 
-  // 2-step delete modal
+  // 2-step delete AlertDialog
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
   const [deleteStep, setDeleteStep] = useState<1 | 2>(1);
   const [deleteConfirmText, setDeleteConfirmText] = useState("");
@@ -222,7 +228,7 @@ export function SettingsView({
       invoke<AppInfo>("get_app_info")
         .then((info) => setAppInfo(info))
         .catch(() => {
-          // Keep browser fallback if Tauri command fails
+          // Keep browser fallback if Tauri command fails.
         });
     }
   }, []);
@@ -240,8 +246,6 @@ export function SettingsView({
   async function handleExport(
     kind: "csv-desktop" | "csv-android" | "json" | "android-zip"
   ) {
-    setError(null);
-    setNotice(null);
     setExporting(kind);
     try {
       const res =
@@ -253,27 +257,28 @@ export function SettingsView({
               ? await exportAndroidBackupZip(settings)
               : await exportBackupJson();
       if (res.saved) {
-        setNotice(`Đã lưu file thành công: ${res.path ?? ""}`);
+        toast.success(`Đã lưu file thành công${res.path ? `: ${res.path}` : "."}`);
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Xuất file thất bại.");
+      toast.error(err instanceof Error ? err.message : "Xuất file thất bại.");
     } finally {
       setExporting(null);
     }
   }
 
   async function handleSyncNow() {
-    setError(null);
-    setNotice(null);
     await onRefresh();
     await loadCounts();
+    toast.success(
+      storageMode === "cloud"
+        ? "Đã đồng bộ dữ liệu từ Supabase."
+        : "Đã tải lại dữ liệu Offline."
+    );
   }
 
   async function handleCloudSignIn(e: FormEvent) {
     e.preventDefault();
     if (!isSupabaseConfigured) return;
-    setError(null);
-    setNotice(null);
     setSigningInCloud(true);
     try {
       const { error: authError } = await supabase.auth.signInWithPassword({
@@ -281,32 +286,32 @@ export function SettingsView({
         password: cloudPassword,
       });
       if (authError) {
-        setError(authError.message);
+        toast.error(authError.message);
         return;
       }
       setCloudPassword("");
-      setNotice("Đã đăng nhập Supabase Cloud Sync thành công.");
+      toast.success("Đã đăng nhập Supabase Cloud Sync thành công.");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Đăng nhập Cloud thất bại.");
+      toast.error(
+        err instanceof Error ? err.message : "Đăng nhập Cloud thất bại."
+      );
     } finally {
       setSigningInCloud(false);
     }
   }
 
   async function handlePushLocalToCloud() {
-    setError(null);
-    setNotice(null);
     setSyncBusy("push");
     setSyncProgress({ percent: 0, stage: "Đang chuẩn bị đẩy dữ liệu..." });
     try {
       const res = await pushLocalDataToCloud(setSyncProgress);
       if (!res.ok) {
-        setError(res.errors[0] ?? "Đẩy dữ liệu Offline lên Cloud thất bại.");
+        toast.error(res.errors[0] ?? "Đẩy dữ liệu Offline lên Cloud thất bại.");
         return;
       }
       await onRefresh();
       await loadCounts();
-      setNotice(
+      toast.success(
         `Đã đẩy dữ liệu Offline lên Supabase Cloud (${res.importedCounts.transactions} giao dịch, ${res.importedCounts.accounts} tài khoản).`
       );
     } finally {
@@ -316,18 +321,16 @@ export function SettingsView({
   }
 
   async function handleCacheCloudToLocal() {
-    setError(null);
-    setNotice(null);
     setSyncBusy("cache");
     setSyncProgress({ percent: 0, stage: "Đang tải bản sao Cloud..." });
     try {
       const res = await cacheCloudDataToLocal(setSyncProgress);
       if (!res.ok) {
-        setError(res.error ?? "Không thể tải bản sao Cloud về Offline.");
+        toast.error(res.error ?? "Không thể tải bản sao Cloud về Offline.");
         return;
       }
       await loadCounts();
-      setNotice(
+      toast.success(
         `Đã lưu bản sao Cloud (${res.count.toLocaleString("vi-VN")} bản ghi) vào bộ nhớ Offline trên PC.`
       );
     } finally {
@@ -336,20 +339,13 @@ export function SettingsView({
     }
   }
 
-  function handleResetLocalSettings() {
-    if (
-      !window.confirm(
-        "Khôi phục toàn bộ cài đặt giao diện và tùy chọn cục bộ trên PC về mặc định? (Dữ liệu tài chính trên Cloud không bị ảnh hưởng.)"
-      )
-    ) {
-      return;
-    }
+  function confirmResetLocalSettings() {
     resetSettings();
-    setNotice("Đã khôi phục cài đặt cục bộ trên PC về mặc định.");
+    setResetDialogOpen(false);
+    toast.success("Đã khôi phục cài đặt cục bộ trên PC về mặc định.");
   }
 
   function openDeleteModal() {
-    setError(null);
     setDeleteStep(1);
     setDeleteConfirmText("");
     setDeleteModalOpen(true);
@@ -358,19 +354,18 @@ export function SettingsView({
   async function handleConfirmDeleteAll() {
     if (deleteConfirmText.trim() !== "DELETE") return;
     setDeletingAll(true);
-    setError(null);
     try {
       const res = await softDeleteAllUserData();
       if (!res.ok) {
-        setError(res.error ?? "Xóa dữ liệu thất bại.");
+        toast.error(res.error ?? "Xóa dữ liệu thất bại.");
         return;
       }
       await onRefresh();
       await loadCounts();
       setDeleteModalOpen(false);
-      setNotice(
+      toast.success(
         storageMode === "cloud"
-          ? "Đã xóa mềm toàn bộ dữ liệu trên Cloud (đồng bộ qua deleted_at để Android nhận biết khi Delta Sync)."
+          ? "Đã xóa mềm toàn bộ dữ liệu trên Cloud (đồng bộ qua deleted_at)."
           : "Đã xóa mềm toàn bộ dữ liệu Offline cục bộ trên PC."
       );
     } finally {
@@ -397,710 +392,716 @@ export function SettingsView({
   ];
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 animate-in fade-in-0 duration-200">
       <div>
-        <h1 className="text-xl font-bold tracking-tight text-[var(--text-primary)]">
-          Cài đặt ứng dụng
-        </h1>
-        <p className="text-xs text-[var(--text-muted)]">
+        <h2 className="text-lg font-bold tracking-tight text-foreground">
+          Cấu hình ứng dụng
+        </h2>
+        <p className="text-xs text-muted-foreground">
           Cấu hình cá nhân được lưu cục bộ trên PC (<code>localStorage</code>), không làm thay đổi schema Supabase.
         </p>
       </div>
 
-      {notice && (
-        <div className="flex items-center gap-2 rounded-xl border border-[#12B880]/35 bg-[#12B880]/10 px-4 py-3 text-xs text-[#12B880] font-medium">
-          <CheckCircle2 className="h-4 w-4 shrink-0" />
-          <span className="truncate">{notice}</span>
-        </div>
-      )}
-
-      {error && (
-        <div className="rounded-xl border border-[#F53D3D]/35 bg-[#F53D3D]/10 px-4 py-3 text-xs text-[#F56262]">
-          {error}
-        </div>
-      )}
-
       <div className="grid grid-cols-1 lg:grid-cols-4 gap-6 items-start">
         {/* Left Anchor Navigation (Desktop) */}
-        <aside className="hidden lg:block sticky top-20 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3 space-y-1">
-          {sections.map(({ id, label, icon: Icon }) => (
-            <a
-              key={id}
-              href={`#${id}`}
-              className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold text-[var(--text-secondary)] hover:bg-[var(--bg-surface-variant)] hover:text-[var(--text-primary)] transition"
-            >
-              <Icon className="h-4 w-4 text-[#5C3DF5] dark:text-[#9987F5]" />
-              <span>{label}</span>
-            </a>
-          ))}
-        </aside>
+        <Card className="hidden lg:block sticky top-6">
+          <CardContent className="p-3 space-y-1">
+            {sections.map(({ id, label, icon: Icon }) => (
+              <a
+                key={id}
+                href={`#${id}`}
+                className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold text-muted-foreground hover:bg-secondary hover:text-foreground transition-colors"
+              >
+                <Icon className="size-4 text-primary" />
+                <span>{label}</span>
+              </a>
+            ))}
+          </CardContent>
+        </Card>
 
         {/* Main Settings Sections */}
         <div className="lg:col-span-3 space-y-6">
           {/* 1. Hồ sơ & Đồng bộ Cloud */}
-          <section
-            id="sec-profile"
-            className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 space-y-5"
-          >
-            <div className="flex items-center gap-2.5">
-              <div className="h-9 w-9 rounded-xl bg-[#5C3DF5]/15 flex items-center justify-center text-[#5C3DF5] dark:text-[#9987F5]">
-                <Cloud className="h-4 w-4" />
-              </div>
-              <div>
-                <h2 className="text-base font-bold text-[var(--text-primary)]">
-                  Hồ sơ & Đồng bộ Cloud
-                </h2>
-                <p className="text-xs text-[var(--text-muted)]">
-                  Thông tin hiển thị, tiền tệ mặc định và trạng thái Supabase
-                </p>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1.5">
-                  Tên hiển thị (PC)
-                </label>
-                <input
-                  type="text"
-                  value={settings.displayName}
-                  onChange={(e) =>
-                    updateSettings({ displayName: e.target.value })
-                  }
-                  placeholder="Ví dụ: LongHaiTown"
-                  className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:border-[#5C3DF5] focus:outline-none"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1.5">
-                  Tiền tệ mặc định
-                </label>
-                <select
-                  value={settings.defaultCurrency}
-                  onChange={(e) =>
-                    updateSettings({ defaultCurrency: e.target.value })
-                  }
-                  className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-2 text-sm text-[var(--text-primary)] focus:border-[#5C3DF5] focus:outline-none"
-                >
-                  {SUPPORTED_CURRENCIES.map((c) => (
-                    <option key={c.code} value={c.code}>
-                      {c.code} — {c.label} ({c.symbol})
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-
-            {/* Storage Status & Cloud Sync (Android CloudSyncSection-style) */}
-            <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-variant)]/40 p-4 space-y-4">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div className="space-y-1 text-xs">
-                  <div className="flex items-center gap-2">
-                    {storageMode === "cloud" ? (
-                      <span className="inline-flex items-center gap-1.5 rounded-full bg-[#12B880]/15 px-2.5 py-0.5 text-[11px] font-bold text-[#12B880]">
-                        <Cloud className="h-3.5 w-3.5" />
-                        Chế độ Supabase Cloud
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center gap-1.5 rounded-full bg-[#5C3DF5]/15 px-2.5 py-0.5 text-[11px] font-bold text-[#7B62F5] dark:text-[#9987F5]">
-                        <HardDrive className="h-3.5 w-3.5" />
-                        Chế độ Offline (Cục bộ trên PC)
-                      </span>
-                    )}
-                    {tableCounts && (
-                      <span className="text-[#12B880] font-semibold">
-                        {totalCloudRows.toLocaleString("vi-VN")} bản ghi active
-                      </span>
-                    )}
-                  </div>
-
-                  {storageMode === "cloud" ? (
-                    <>
-                      <div className="text-[var(--text-muted)] pt-1">
-                        Tài khoản:{" "}
-                        <span className="font-semibold text-[var(--text-primary)]">
-                          {userEmail}
-                        </span>
-                      </div>
-                      <div className="text-[var(--text-muted)]">
-                        Supabase Host:{" "}
-                        <code className="text-[var(--text-secondary)]">
-                          {getSupabaseHost(SUPABASE_URL)}
-                        </code>
-                      </div>
-                    </>
-                  ) : (
-                    <div className="text-[var(--text-muted)] pt-1">
-                      Lưu trữ trong IndexedDB cục bộ — không bắt buộc đăng nhập Supabase.
-                    </div>
-                  )}
-
-                  <div className="text-[var(--text-muted)]">
-                    Làm mới gần nhất:{" "}
-                    <span className="font-medium text-[var(--text-secondary)]">
-                      {lastSyncedAt
-                        ? formatDateTimeVi(lastSyncedAt)
-                        : "Chưa tải"}
-                    </span>
-                  </div>
+          <Card id="sec-profile">
+            <CardContent className="p-5 space-y-5">
+              <div className="flex items-center gap-2.5">
+                <div className="size-9 rounded-xl bg-primary/15 flex items-center justify-center text-primary">
+                  <Cloud className="size-4" />
                 </div>
-
-                <div className="flex flex-wrap items-center gap-2 shrink-0">
-                  <button
-                    type="button"
-                    disabled={syncing || loadingCounts || syncBusy !== null}
-                    onClick={() => void handleSyncNow()}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#5C3DF5] hover:bg-[#4B2EE0] px-3.5 py-2 text-xs font-bold text-white transition cursor-pointer disabled:opacity-50"
-                  >
-                    <RefreshCw
-                      className={`h-3.5 w-3.5 ${
-                        syncing || loadingCounts ? "animate-spin" : ""
-                      }`}
-                    />
-                    {storageMode === "cloud" ? "Đồng bộ ngay" : "Tải lại"}
-                  </button>
-
-                  {storageMode === "cloud" && (
-                    <button
-                      type="button"
-                      disabled={syncBusy !== null}
-                      onClick={onSignOut}
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:border-[#F53D3D]/50 hover:text-[#F53D3D] px-3 py-2 text-xs font-semibold text-[var(--text-secondary)] transition cursor-pointer"
-                    >
-                      <LogOut className="h-3.5 w-3.5" />
-                      Đăng xuất (về Offline)
-                    </button>
-                  )}
+                <div>
+                  <h3 className="text-base font-bold text-foreground">
+                    Hồ sơ &amp; Đồng bộ Cloud
+                  </h3>
+                  <p className="text-xs text-muted-foreground">
+                    Thông tin hiển thị, tiền tệ mặc định và trạng thái Supabase
+                  </p>
                 </div>
               </div>
 
-              {storageMode === "cloud" ? (
-                <div className="flex flex-wrap items-center gap-2 border-t border-[var(--border-subtle)] pt-3">
-                  <button
-                    type="button"
-                    disabled={syncBusy !== null}
-                    onClick={() => void handleCacheCloudToLocal()}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:border-[#12B880] px-3 py-2 text-xs font-semibold text-[var(--text-primary)] transition cursor-pointer disabled:opacity-50"
-                  >
-                    {syncBusy === "cache" ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin text-[#12B880]" />
-                    ) : (
-                      <Download className="h-3.5 w-3.5 text-[#12B880]" />
-                    )}
-                    Tải bản sao Cloud về Offline
-                  </button>
-
-                  {hasLocalData && (
-                    <button
-                      type="button"
-                      disabled={syncBusy !== null}
-                      onClick={() => void handlePushLocalToCloud()}
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-[#5C3DF5]/40 bg-[#5C3DF5]/10 hover:bg-[#5C3DF5]/20 px-3 py-2 text-xs font-bold text-[#7B62F5] dark:text-[#9987F5] transition cursor-pointer disabled:opacity-50"
-                    >
-                      {syncBusy === "push" ? (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      ) : (
-                        <UploadCloud className="h-3.5 w-3.5" />
-                      )}
-                      Đẩy dữ liệu Offline lên Cloud
-                    </button>
-                  )}
-
-                  {syncProgress && (
-                    <span className="text-xs text-[var(--text-muted)]">
-                      {syncProgress.stage} ({syncProgress.percent}%)
-                    </span>
-                  )}
-                </div>
-              ) : (
-                <div className="border-t border-[var(--border-subtle)] pt-3 space-y-3">
-                  <div className="text-xs font-bold text-[var(--text-primary)] flex items-center gap-2">
-                    <Cloud className="h-4 w-4 text-[#12B880]" />
-                    <span>Cloud Sync (Supabase) — Tùy chọn</span>
-                  </div>
-                  {!isSupabaseConfigured ? (
-                    <p className="text-xs text-[var(--text-muted)]">
-                      Chưa cấu hình <code>VITE_SUPABASE_URL</code> và{" "}
-                      <code>VITE_SUPABASE_PUBLISHABLE_KEY</code> trong{" "}
-                      <code>desktop/.env</code>. App hoạt động đầy đủ ở chế độ Offline.
-                    </p>
-                  ) : (
-                    <form
-                      onSubmit={handleCloudSignIn}
-                      className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 items-end"
-                    >
-                      <div>
-                        <label className="block text-[11px] text-[var(--text-muted)] mb-1">
-                          Email Supabase
-                        </label>
-                        <div className="relative">
-                          <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[var(--text-muted)]" />
-                          <input
-                            type="email"
-                            required
-                            value={cloudEmail}
-                            onChange={(e) => setCloudEmail(e.target.value)}
-                            placeholder="you@example.com"
-                            className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] pl-8 pr-3 py-2 text-xs text-[var(--text-primary)] focus:border-[#5C3DF5] focus:outline-none"
-                          />
-                        </div>
-                      </div>
-                      <div>
-                        <label className="block text-[11px] text-[var(--text-muted)] mb-1">
-                          Mật khẩu
-                        </label>
-                        <div className="relative">
-                          <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[var(--text-muted)]" />
-                          <input
-                            type="password"
-                            required
-                            value={cloudPassword}
-                            onChange={(e) => setCloudPassword(e.target.value)}
-                            placeholder="••••••••"
-                            className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] pl-8 pr-3 py-2 text-xs text-[var(--text-primary)] focus:border-[#5C3DF5] focus:outline-none"
-                          />
-                        </div>
-                      </div>
-                      <button
-                        type="submit"
-                        disabled={signingInCloud}
-                        className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#12B880] hover:bg-[#10A372] px-4 py-2 text-xs font-bold text-white transition cursor-pointer disabled:opacity-50"
-                      >
-                        {signingInCloud && (
-                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                        )}
-                        Đăng nhập Supabase
-                      </button>
-                    </form>
-                  )}
-                </div>
-              )}
-
-              {countsError ? (
-                <p className="text-xs text-[#F56262]">{countsError}</p>
-              ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-1.5">
-                  <div className="text-[11px] font-semibold text-[var(--text-muted)]">
-                    Thống kê 10 bảng (
-                    {storageMode === "cloud"
-                      ? "Supabase Cloud"
-                      : "Cục bộ Offline"}
-                    )
-                  </div>
-                  <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
-                    {TABLE_LABELS.map(({ key, label }) => (
-                      <div
-                        key={key}
-                        className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-2"
-                      >
-                        <div className="text-[10px] text-[var(--text-muted)] truncate">
-                          {label}
+                  <Label htmlFor="settings-display-name">Tên hiển thị (PC)</Label>
+                  <Input
+                    id="settings-display-name"
+                    type="text"
+                    value={settings.displayName}
+                    onChange={(e) =>
+                      updateSettings({ displayName: e.target.value })
+                    }
+                    placeholder="Ví dụ: LongHaiTown"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label>Tiền tệ mặc định</Label>
+                  <Select
+                    value={settings.defaultCurrency}
+                    onValueChange={(v) => updateSettings({ defaultCurrency: v })}
+                  >
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {SUPPORTED_CURRENCIES.map((c) => (
+                        <SelectItem key={c.code} value={c.code}>
+                          {c.code} — {c.label} ({c.symbol})
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+
+              {/* Storage Status & Cloud Sync */}
+              <div className="rounded-xl border border-border bg-secondary/40 p-4 space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="space-y-1 text-xs">
+                    <div className="flex flex-wrap items-center gap-2">
+                      {storageMode === "cloud" ? (
+                        <Badge variant="income">
+                          <Cloud className="size-3.5" />
+                          Chế độ Supabase Cloud
+                        </Badge>
+                      ) : (
+                        <Badge variant="default">
+                          <HardDrive className="size-3.5" />
+                          Chế độ Offline (Cục bộ trên PC)
+                        </Badge>
+                      )}
+                      {tableCounts && (
+                        <span className="font-mono text-income font-semibold tabular-nums">
+                          {totalCloudRows.toLocaleString("vi-VN")} bản ghi active
+                        </span>
+                      )}
+                    </div>
+
+                    {storageMode === "cloud" ? (
+                      <>
+                        <div className="text-muted-foreground pt-1">
+                          Tài khoản:{" "}
+                          <span className="font-semibold text-foreground">
+                            {userEmail}
+                          </span>
                         </div>
-                        <div className="text-sm font-bold tabular-nums text-[var(--text-primary)]">
-                          {tableCounts
-                            ? tableCounts[key].toLocaleString("vi-VN")
-                            : "—"}
+                        <div className="text-muted-foreground">
+                          Supabase Host:{" "}
+                          <code className="text-foreground/85">
+                            {getSupabaseHost(SUPABASE_URL)}
+                          </code>
                         </div>
+                      </>
+                    ) : (
+                      <div className="text-muted-foreground pt-1">
+                        Lưu trữ trong IndexedDB cục bộ — không bắt buộc đăng nhập Supabase.
                       </div>
-                    ))}
+                    )}
+
+                    <div className="text-muted-foreground">
+                      Làm mới gần nhất:{" "}
+                      <span className="font-medium text-foreground/85">
+                        {lastSyncedAt
+                          ? formatDateTimeVi(lastSyncedAt)
+                          : "Chưa tải"}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <Button
+                      type="button"
+                      size="sm"
+                      disabled={syncing || loadingCounts || syncBusy !== null}
+                      onClick={() => void handleSyncNow()}
+                    >
+                      <RefreshCw
+                        className={cn(
+                          "size-3.5",
+                          (syncing || loadingCounts) && "animate-spin"
+                        )}
+                      />
+                      {storageMode === "cloud" ? "Đồng bộ ngay" : "Tải lại"}
+                    </Button>
+
+                    {storageMode === "cloud" && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={syncBusy !== null}
+                        onClick={onSignOut}
+                        className="hover:border-destructive/50 hover:text-destructive"
+                      >
+                        <LogOut className="size-3.5" />
+                        Đăng xuất (về Offline)
+                      </Button>
+                    )}
                   </div>
                 </div>
-              )}
-            </div>
-          </section>
+
+                {storageMode === "cloud" ? (
+                  <div className="flex flex-wrap items-center gap-2 border-t border-border pt-3">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={syncBusy !== null}
+                      onClick={() => void handleCacheCloudToLocal()}
+                    >
+                      {syncBusy === "cache" ? (
+                        <Loader2 className="size-3.5 animate-spin text-income" />
+                      ) : (
+                        <Download className="size-3.5 text-income" />
+                      )}
+                      Tải bản sao Cloud về Offline
+                    </Button>
+
+                    {hasLocalData && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={syncBusy !== null}
+                        onClick={() => void handlePushLocalToCloud()}
+                        className="border-primary/40 bg-primary/10 text-primary hover:bg-primary/20 hover:text-primary"
+                      >
+                        {syncBusy === "push" ? (
+                          <Loader2 className="size-3.5 animate-spin" />
+                        ) : (
+                          <UploadCloud className="size-3.5" />
+                        )}
+                        Đẩy dữ liệu Offline lên Cloud
+                      </Button>
+                    )}
+
+                    {syncProgress && (
+                      <span className="text-xs text-muted-foreground font-mono">
+                        {syncProgress.stage} ({syncProgress.percent}%)
+                      </span>
+                    )}
+                  </div>
+                ) : (
+                  <div className="border-t border-border pt-3 space-y-3">
+                    <div className="text-xs font-bold text-foreground flex items-center gap-2">
+                      <Cloud className="size-4 text-income" />
+                      <span>Cloud Sync (Supabase) — Tùy chọn</span>
+                    </div>
+                    {!isSupabaseConfigured ? (
+                      <p className="text-xs text-muted-foreground">
+                        Chưa cấu hình <code>VITE_SUPABASE_URL</code> và{" "}
+                        <code>VITE_SUPABASE_PUBLISHABLE_KEY</code> trong{" "}
+                        <code>desktop/.env</code>. App hoạt động đầy đủ ở chế độ Offline.
+                      </p>
+                    ) : (
+                      <form
+                        onSubmit={handleCloudSignIn}
+                        className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 items-end"
+                      >
+                        <div className="space-y-1">
+                          <Label htmlFor="cloud-email" className="text-[11px] text-muted-foreground">
+                            Email Supabase
+                          </Label>
+                          <div className="relative">
+                            <Mail className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 size-3.5 text-muted-foreground" />
+                            <Input
+                              id="cloud-email"
+                              type="email"
+                              required
+                              value={cloudEmail}
+                              onChange={(e) => setCloudEmail(e.target.value)}
+                              placeholder="you@example.com"
+                              className="pl-8 text-xs"
+                            />
+                          </div>
+                        </div>
+                        <div className="space-y-1">
+                          <Label htmlFor="cloud-password" className="text-[11px] text-muted-foreground">
+                            Mật khẩu
+                          </Label>
+                          <div className="relative">
+                            <Lock className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 size-3.5 text-muted-foreground" />
+                            <Input
+                              id="cloud-password"
+                              type="password"
+                              required
+                              value={cloudPassword}
+                              onChange={(e) => setCloudPassword(e.target.value)}
+                              placeholder="••••••••"
+                              className="pl-8 text-xs"
+                            />
+                          </div>
+                        </div>
+                        <Button
+                          type="submit"
+                          variant="income"
+                          size="default"
+                          disabled={signingInCloud}
+                        >
+                          {signingInCloud && (
+                            <Loader2 className="size-3.5 animate-spin" />
+                          )}
+                          Đăng nhập Supabase
+                        </Button>
+                      </form>
+                    )}
+                  </div>
+                )}
+
+                {countsError ? (
+                  <p className="text-xs text-destructive">{countsError}</p>
+                ) : (
+                  <div className="space-y-1.5">
+                    <div className="text-[11px] font-semibold text-muted-foreground">
+                      Thống kê 10 bảng (
+                      {storageMode === "cloud"
+                        ? "Supabase Cloud"
+                        : "Cục bộ Offline"}
+                      )
+                    </div>
+                    <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                      {TABLE_LABELS.map(({ key, label }) => (
+                        <div
+                          key={key}
+                          className="rounded-lg border border-border bg-card px-2.5 py-2"
+                        >
+                          <div className="text-[10px] text-muted-foreground truncate">
+                            {label}
+                          </div>
+                          <div className="font-mono text-sm font-bold tabular-nums text-foreground">
+                            {tableCounts
+                              ? tableCounts[key].toLocaleString("vi-VN")
+                              : "—"}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            </CardContent>
+          </Card>
 
           {/* 2. Sao lưu & Nhập dữ liệu */}
-          <section
-            id="sec-backup"
-            className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 space-y-5"
-          >
-            <div className="flex items-center gap-2.5">
-              <div className="h-9 w-9 rounded-xl bg-[#12B880]/15 flex items-center justify-center text-[#12B880]">
-                <Database className="h-4 w-4" />
+          <Card id="sec-backup">
+            <CardContent className="p-5 space-y-5">
+              <div className="flex items-center gap-2.5">
+                <div className="size-9 rounded-xl bg-income/15 flex items-center justify-center text-income">
+                  <Database className="size-4" />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-foreground">
+                    Sao lưu &amp; Nhập dữ liệu
+                  </h3>
+                  <p className="text-xs text-muted-foreground">
+                    Xuất dữ liệu ngay và khôi phục tương thích Android Ivy Wallet
+                  </p>
+                </div>
               </div>
-              <div>
-                <h2 className="text-base font-bold text-[var(--text-primary)]">
-                  Sao lưu & Nhập dữ liệu
-                </h2>
-                <p className="text-xs text-[var(--text-muted)]">
-                  Xuất dữ liệu ngay và lộ trình khôi phục tương thích Android Ivy Wallet
-                </p>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <button
+                  type="button"
+                  disabled={exporting !== null}
+                  onClick={() => void handleExport("json")}
+                  className="flex items-center justify-between gap-3 rounded-xl border border-border bg-secondary/40 hover:border-primary p-4 text-left transition-colors cursor-pointer disabled:opacity-50"
+                >
+                  <div>
+                    <div className="text-sm font-bold text-foreground">
+                      Sao lưu Cloud JSON (10 bảng)
+                    </div>
+                    <p className="text-xs text-muted-foreground mt-0.5">
+                      Xuất đầy đủ 10 bảng active ra file <code>.json</code>
+                    </p>
+                  </div>
+                  {exporting === "json" ? (
+                    <Loader2 className="size-5 shrink-0 animate-spin text-primary" />
+                  ) : (
+                    <Download className="size-5 shrink-0 text-primary" />
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  disabled={exporting !== null}
+                  onClick={() => void handleExport("android-zip")}
+                  className="flex items-center justify-between gap-3 rounded-xl border border-border bg-secondary/40 hover:border-income p-4 text-left transition-colors cursor-pointer disabled:opacity-50"
+                >
+                  <div>
+                    <div className="text-sm font-bold text-foreground">
+                      Sao lưu chuẩn Android (.zip UTF-16)
+                    </div>
+                    <p className="text-xs text-muted-foreground mt-0.5">
+                      Đóng gói <code>IvyWalletCompleteData</code> để khôi phục lên Android
+                    </p>
+                  </div>
+                  {exporting === "android-zip" ? (
+                    <Loader2 className="size-5 shrink-0 animate-spin text-income" />
+                  ) : (
+                    <Download className="size-5 shrink-0 text-income" />
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  disabled={exporting !== null}
+                  onClick={() => void handleExport("csv-desktop")}
+                  className="flex items-center justify-between gap-3 rounded-xl border border-border bg-secondary/40 hover:border-warning p-4 text-left transition-colors cursor-pointer disabled:opacity-50"
+                >
+                  <div>
+                    <div className="text-sm font-bold text-foreground">
+                      Xuất CSV Excel (11 cột + Tags)
+                    </div>
+                    <p className="text-xs text-muted-foreground mt-0.5">
+                      UTF-8 BOM mở trực tiếp tiếng Việt trên Excel
+                    </p>
+                  </div>
+                  {exporting === "csv-desktop" ? (
+                    <Loader2 className="size-5 shrink-0 animate-spin text-warning" />
+                  ) : (
+                    <Download className="size-5 shrink-0 text-warning" />
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  disabled={exporting !== null}
+                  onClick={() => void handleExport("csv-android")}
+                  className="flex items-center justify-between gap-3 rounded-xl border border-border bg-secondary/40 hover:border-transfer p-4 text-left transition-colors cursor-pointer disabled:opacity-50"
+                >
+                  <div>
+                    <div className="text-sm font-bold text-foreground">
+                      Xuất CSV Ivy Android (15 cột)
+                    </div>
+                    <p className="text-xs text-muted-foreground mt-0.5">
+                      Đúng schema <code>IvyCsvRow</code> để nhập vào Ivy Wallet Android
+                    </p>
+                  </div>
+                  {exporting === "csv-android" ? (
+                    <Loader2 className="size-5 shrink-0 animate-spin text-transfer" />
+                  ) : (
+                    <Download className="size-5 shrink-0 text-transfer" />
+                  )}
+                </button>
               </div>
-            </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <button
-                type="button"
-                disabled={exporting !== null}
-                onClick={() => void handleExport("json")}
-                className="flex items-center justify-between gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-variant)]/40 hover:border-[#5C3DF5] p-4 text-left transition cursor-pointer disabled:opacity-50"
-              >
-                <div>
-                  <div className="text-sm font-bold text-[var(--text-primary)]">
-                    Sao lưu Cloud JSON (10 bảng)
+              <div className="rounded-xl border border-income/35 bg-income/5 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2 text-xs font-bold text-income">
+                    <UploadCloud className="size-4" />
+                    <span>Nhập / Khôi phục dữ liệu từ file</span>
                   </div>
-                  <p className="text-xs text-[var(--text-muted)] mt-0.5">
-                    Xuất đầy đủ 10 bảng active từ Supabase ra file <code>.json</code>
+                  <p className="text-xs text-muted-foreground">
+                    Tự nhận diện Backup Ivy (<code>.zip</code> UTF-16, <code>.json</code> Android &amp; Desktop) và CSV Ivy (15/11 cột); có xem trước Dry-run &amp; tự kiểm tra khóa ngoại (FK).
                   </p>
                 </div>
-                {exporting === "json" ? (
-                  <Loader2 className="h-5 w-5 shrink-0 animate-spin text-[#5C3DF5]" />
-                ) : (
-                  <Download className="h-5 w-5 shrink-0 text-[#5C3DF5]" />
-                )}
-              </button>
-
-              <button
-                type="button"
-                disabled={exporting !== null}
-                onClick={() => void handleExport("android-zip")}
-                className="flex items-center justify-between gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-variant)]/40 hover:border-[#12B880] p-4 text-left transition cursor-pointer disabled:opacity-50"
-              >
-                <div>
-                  <div className="text-sm font-bold text-[var(--text-primary)]">
-                    Sao lưu chuẩn Android (.zip UTF-16)
-                  </div>
-                  <p className="text-xs text-[var(--text-muted)] mt-0.5">
-                    Đóng gói <code>IvyWalletCompleteData</code> để khôi phục lên app Android
-                  </p>
-                </div>
-                {exporting === "android-zip" ? (
-                  <Loader2 className="h-5 w-5 shrink-0 animate-spin text-[#12B880]" />
-                ) : (
-                  <Download className="h-5 w-5 shrink-0 text-[#12B880]" />
-                )}
-              </button>
-
-              <button
-                type="button"
-                disabled={exporting !== null}
-                onClick={() => void handleExport("csv-desktop")}
-                className="flex items-center justify-between gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-variant)]/40 hover:border-[#F57A3D] p-4 text-left transition cursor-pointer disabled:opacity-50"
-              >
-                <div>
-                  <div className="text-sm font-bold text-[var(--text-primary)]">
-                    Xuất CSV Excel (11 cột + Tags)
-                  </div>
-                  <p className="text-xs text-[var(--text-muted)] mt-0.5">
-                    UTF-8 BOM mở trực tiếp tiếng Việt trên Excel
-                  </p>
-                </div>
-                {exporting === "csv-desktop" ? (
-                  <Loader2 className="h-5 w-5 shrink-0 animate-spin text-[#F57A3D]" />
-                ) : (
-                  <Download className="h-5 w-5 shrink-0 text-[#F57A3D]" />
-                )}
-              </button>
-
-              <button
-                type="button"
-                disabled={exporting !== null}
-                onClick={() => void handleExport("csv-android")}
-                className="flex items-center justify-between gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-variant)]/40 hover:border-[#3193F5] p-4 text-left transition cursor-pointer disabled:opacity-50"
-              >
-                <div>
-                  <div className="text-sm font-bold text-[var(--text-primary)]">
-                    Xuất CSV Ivy Android (15 cột)
-                  </div>
-                  <p className="text-xs text-[var(--text-muted)] mt-0.5">
-                    Đúng schema <code>IvyCsvRow</code> để nhập vào Ivy Wallet Android
-                  </p>
-                </div>
-                {exporting === "csv-android" ? (
-                  <Loader2 className="h-5 w-5 shrink-0 animate-spin text-[#3193F5]" />
-                ) : (
-                  <Download className="h-5 w-5 shrink-0 text-[#3193F5]" />
-                )}
-              </button>
-            </div>
-
-            <div className="rounded-xl border border-[#12B880]/35 bg-[#12B880]/5 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div className="space-y-1">
-                <div className="flex items-center gap-2 text-xs font-bold text-[#12B880]">
-                  <UploadCloud className="h-4 w-4" />
-                  <span>Nhập / Khôi phục dữ liệu từ file</span>
-                </div>
-                <p className="text-xs text-[var(--text-secondary)]">
-                  Tự nhận diện Backup Ivy (<code>.zip</code> UTF-16, <code>.json</code> Android &amp; Desktop) và CSV Ivy (15/11 cột); có xem trước Dry-run &amp; tự kiểm tra khóa ngoại (FK).
-                </p>
+                <Button
+                  type="button"
+                  variant="income"
+                  onClick={() => setImportModalOpen(true)}
+                  className="shrink-0"
+                >
+                  <UploadCloud className="size-4" />
+                  Mở trình Nhập dữ liệu
+                </Button>
               </div>
-              <button
-                type="button"
-                onClick={() => setImportModalOpen(true)}
-                className="inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-xs font-bold text-white shadow-sm transition cursor-pointer shrink-0"
-                style={{
-                  background: "linear-gradient(135deg, #12B880 0%, #10A372 100%)",
-                }}
-              >
-                <UploadCloud className="h-4 w-4" />
-                Mở trình Nhập dữ liệu
-              </button>
-            </div>
-          </section>
+            </CardContent>
+          </Card>
 
           {/* 3. Hiển thị & Quy tắc tài chính */}
-          <section
-            id="sec-display"
-            className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 space-y-5"
-          >
-            <div className="flex items-center gap-2.5">
-              <div className="h-9 w-9 rounded-xl bg-[#F57A3D]/15 flex items-center justify-center text-[#F57A3D]">
-                <Sliders className="h-4 w-4" />
-              </div>
-              <div>
-                <h2 className="text-base font-bold text-[var(--text-primary)]">
-                  Hiển thị & Quy tắc tài chính
-                </h2>
-                <p className="text-xs text-[var(--text-muted)]">
-                  Đồng bộ các tùy chọn hiển thị & chu kỳ tháng tương tự bản Android
-                </p>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1.5">
-                  Giao diện (Theme)
-                </label>
-                <div className="grid grid-cols-3 gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] p-1">
-                  {themeOptions.map(({ value, label, icon: Icon }) => {
-                    const active = settings.theme === value;
-                    return (
-                      <button
-                        key={value}
-                        type="button"
-                        onClick={() => updateSettings({ theme: value })}
-                        className={`flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold transition cursor-pointer ${
-                          active
-                            ? "bg-[#5C3DF5] text-white shadow-sm"
-                            : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
-                        }`}
-                      >
-                        <Icon className="h-3.5 w-3.5" />
-                        <span>{label}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1.5">
-                  Ngày bắt đầu tháng tài chính (1–28)
-                </label>
-                <select
-                  value={settings.startDayOfMonth}
-                  onChange={(e) =>
-                    updateSettings({ startDayOfMonth: Number(e.target.value) })
-                  }
-                  className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-2 text-sm text-[var(--text-primary)] focus:border-[#5C3DF5] focus:outline-none"
-                >
-                  {Array.from({ length: 28 }, (_, i) => i + 1).map((day) => (
-                    <option key={day} value={day}>
-                      Ngày {day} hàng tháng
-                    </option>
-                  ))}
-                </select>
-                <p className="text-[11px] text-[var(--text-muted)] mt-1">
-                  Kỳ hiện tại: <strong className="text-[var(--text-secondary)]">{currentPeriodHelper}</strong>
-                </p>
-              </div>
-            </div>
-
-            <div className="space-y-2.5">
-              <ToggleSwitch
-                checked={settings.hideBalance}
-                onChange={(next) => updateSettings({ hideBalance: next })}
-                label="Ẩn số dư (Hide balance)"
-                description="Che toàn bộ số tiền và số dư bằng •••••• (phím tắt Ctrl + H)"
-              />
-              <ToggleSwitch
-                checked={settings.hideIncome}
-                onChange={(next) => updateSettings({ hideIncome: next })}
-                label="Ẩn thu nhập (Hide income)"
-                description="Ẩn thẻ Thu nhập, tỷ lệ tiết kiệm và cột Thu nhập trên biểu đồ Tổng quan"
-              />
-              <ToggleSwitch
-                checked={settings.treatTransfersAsIncomeExpense}
-                onChange={(next) =>
-                  updateSettings({ treatTransfersAsIncomeExpense: next })
-                }
-                label="Tính chuyển khoản như Thu / Chi"
-                description="Khi bật, giao dịch TRANSFER được cộng vào cả tổng Chi (tài khoản nguồn) và Thu (tài khoản đích)"
-              />
-            </div>
-          </section>
-
-          {/* 4. Ứng dụng Desktop & Phím tắt */}
-          <section
-            id="sec-desktop"
-            className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 space-y-5"
-          >
-            <div className="flex items-center gap-2.5">
-              <div className="h-9 w-9 rounded-xl bg-[#3193F5]/15 flex items-center justify-center text-[#3193F5]">
-                <Monitor className="h-4 w-4" />
-              </div>
-              <div>
-                <h2 className="text-base font-bold text-[var(--text-primary)]">
-                  Ứng dụng Desktop & Phím tắt
-                </h2>
-                <p className="text-xs text-[var(--text-muted)]">
-                  Hành vi làm mới nền, khay hệ thống và phím tắt thao tác nhanh trên PC
-                </p>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-start">
-              <div>
-                <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1.5">
-                  Tự động làm mới nền
-                </label>
-                <select
-                  value={settings.autoRefreshMinutes}
-                  onChange={(e) =>
-                    updateSettings({
-                      autoRefreshMinutes: Number(e.target.value),
-                    })
-                  }
-                  className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-2 text-sm text-[var(--text-primary)] focus:border-[#5C3DF5] focus:outline-none"
-                >
-                  <option value={0}>Tắt (chỉ làm mới thủ công)</option>
-                  <option value={5}>Mỗi 5 phút</option>
-                  <option value={15}>Mỗi 15 phút</option>
-                  <option value={30}>Mỗi 30 phút</option>
-                </select>
-              </div>
-
-              <div className="sm:pt-5">
-                <ToggleSwitch
-                  checked={settings.closeToTray}
-                  onChange={(next) => updateSettings({ closeToTray: next })}
-                  label="Thu nhỏ xuống System Tray khi đóng"
-                  description="Khi bật, bấm nút X cửa sổ app PC sẽ ẩn xuống khay hệ thống thay vì thoát hẳn."
-                />
-              </div>
-            </div>
-
-            <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-variant)]/40 p-4 space-y-3">
-              <div className="flex items-center gap-2 text-xs font-bold text-[var(--text-primary)]">
-                <Keyboard className="h-4 w-4 text-[#5C3DF5] dark:text-[#9987F5]" />
-                <span>Phím tắt bàn phím</span>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 text-xs">
-                {[
-                  { key: "N", desc: "Thêm giao dịch mới" },
-                  { key: "Ctrl + H", desc: "Ẩn / Hiện số dư" },
-                  { key: "Ctrl + R", desc: "Đồng bộ dữ liệu" },
-                  { key: "Ctrl + ,", desc: "Mở trang Cài đặt" },
-                  { key: "Esc", desc: "Đóng hộp thoại" },
-                ].map((item) => (
-                  <div
-                    key={item.key}
-                    className="flex items-center justify-between gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2"
-                  >
-                    <span className="text-[var(--text-secondary)]">{item.desc}</span>
-                    <kbd className="rounded bg-[var(--bg-surface-variant)] border border-[var(--border-subtle)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--text-primary)] shrink-0">
-                      {item.key}
-                    </kbd>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
-              <p className="text-xs text-[var(--text-muted)]">
-                Khôi phục cài đặt chỉ đặt lại tùy chọn cục bộ trên PC, không ảnh hưởng dữ liệu tài chính.
-              </p>
-              <button
-                type="button"
-                onClick={handleResetLocalSettings}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-variant)] hover:border-[#F57A3D]/60 px-3.5 py-2 text-xs font-semibold text-[var(--text-primary)] transition cursor-pointer shrink-0"
-              >
-                <RotateCcw className="h-3.5 w-3.5 text-[#F57A3D]" />
-                Khôi phục cài đặt mặc định
-              </button>
-            </div>
-          </section>
-
-          {/* 5. Vùng nguy hiểm & Thông tin ứng dụng */}
-          <section
-            id="sec-danger"
-            className="rounded-2xl border border-[#F53D3D]/35 bg-[var(--bg-surface)] p-5 space-y-5"
-          >
-            <div className="flex items-center justify-between gap-4 flex-wrap">
+          <Card id="sec-display">
+            <CardContent className="p-5 space-y-5">
               <div className="flex items-center gap-2.5">
-                <div className="h-9 w-9 rounded-xl bg-[#F53D3D]/15 flex items-center justify-center text-[#F53D3D]">
-                  <ShieldAlert className="h-4 w-4" />
+                <div className="size-9 rounded-xl bg-warning/15 flex items-center justify-center text-warning">
+                  <Sliders className="size-4" />
                 </div>
                 <div>
-                  <h2 className="text-base font-bold text-[#F53D3D]">
-                    Vùng nguy hiểm
-                  </h2>
-                  <p className="text-xs text-[var(--text-muted)]">
-                    {storageMode === "cloud"
-                      ? "Xóa mềm toàn bộ 10 bảng dữ liệu trên Supabase Cloud (gắn deleted_at để Android đồng bộ sạch)."
-                      : "Xóa mềm toàn bộ 10 bảng dữ liệu Offline cục bộ trên PC."}
+                  <h3 className="text-base font-bold text-foreground">
+                    Hiển thị &amp; Quy tắc tài chính
+                  </h3>
+                  <p className="text-xs text-muted-foreground">
+                    Đồng bộ các tùy chọn hiển thị &amp; chu kỳ tháng tương tự bản Android
                   </p>
                 </div>
               </div>
 
-              <button
-                type="button"
-                onClick={openDeleteModal}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[#F53D3D] hover:bg-[#DC2626] px-4 py-2 text-xs font-bold text-white transition cursor-pointer"
-              >
-                <AlertTriangle className="h-3.5 w-3.5" />
-                {storageMode === "cloud"
-                  ? "Xóa toàn bộ dữ liệu trên Cloud"
-                  : "Xóa toàn bộ dữ liệu cục bộ"}
-              </button>
-            </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="space-y-1.5">
+                  <Label>Giao diện (Theme)</Label>
+                  <div className="grid grid-cols-3 gap-1.5 rounded-xl border border-border bg-[var(--bg-input)] p-1">
+                    {themeOptions.map(({ value, label, icon: Icon }) => {
+                      const active = settings.theme === value;
+                      return (
+                        <button
+                          key={value}
+                          type="button"
+                          onClick={() => updateSettings({ theme: value })}
+                          className={cn(
+                            "flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold transition-all cursor-pointer",
+                            active
+                              ? "bg-primary text-primary-foreground shadow-xs"
+                              : "text-muted-foreground hover:text-foreground"
+                          )}
+                        >
+                          <Icon className="size-3.5" />
+                          <span>{label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
 
-            <div className="border-t border-[var(--border-subtle)] pt-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-[var(--text-muted)]">
-              <div className="flex items-center gap-2">
-                <Info className="h-4 w-4 text-[#5C3DF5] dark:text-[#9987F5] shrink-0" />
-                <span>
-                  <strong className="text-[var(--text-primary)]">
-                    My Ivy Wallet Desktop
-                  </strong>{" "}
-                  v{appInfo.version} ({appInfo.os}/{appInfo.arch}) • Tauri v2 + React 19 + Supabase
+                <div className="space-y-1.5">
+                  <Label>Ngày bắt đầu tháng tài chính (1–28)</Label>
+                  <Select
+                    value={String(settings.startDayOfMonth)}
+                    onValueChange={(v) =>
+                      updateSettings({ startDayOfMonth: Number(v) })
+                    }
+                  >
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {Array.from({ length: 28 }, (_, i) => i + 1).map((day) => (
+                        <SelectItem key={day} value={String(day)}>
+                          Ngày {day} hàng tháng
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <p className="text-[11px] text-muted-foreground">
+                    Kỳ hiện tại:{" "}
+                    <strong className="text-foreground/85">
+                      {currentPeriodHelper}
+                    </strong>
+                  </p>
+                </div>
+              </div>
+
+              <div className="space-y-2.5">
+                <SettingToggleRow
+                  checked={settings.hideBalance}
+                  onChange={(next) => updateSettings({ hideBalance: next })}
+                  label="Ẩn số dư (Hide balance)"
+                  description="Che toàn bộ số tiền và số dư bằng •••••• (phím tắt Ctrl + H)"
+                />
+                <SettingToggleRow
+                  checked={settings.hideIncome}
+                  onChange={(next) => updateSettings({ hideIncome: next })}
+                  label="Ẩn thu nhập (Hide income)"
+                  description="Ẩn thẻ Thu nhập, tỷ lệ tiết kiệm và cột Thu nhập trên biểu đồ Tổng quan"
+                />
+                <SettingToggleRow
+                  checked={settings.treatTransfersAsIncomeExpense}
+                  onChange={(next) =>
+                    updateSettings({ treatTransfersAsIncomeExpense: next })
+                  }
+                  label="Tính chuyển khoản như Thu / Chi"
+                  description="Khi bật, giao dịch TRANSFER được cộng vào cả tổng Chi (tài khoản nguồn) và Thu (tài khoản đích)"
+                />
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* 4. Ứng dụng Desktop & Phím tắt */}
+          <Card id="sec-desktop">
+            <CardContent className="p-5 space-y-5">
+              <div className="flex items-center gap-2.5">
+                <div className="size-9 rounded-xl bg-transfer/15 flex items-center justify-center text-transfer">
+                  <Monitor className="size-4" />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-foreground">
+                    Ứng dụng Desktop &amp; Phím tắt
+                  </h3>
+                  <p className="text-xs text-muted-foreground">
+                    Hành vi làm mới nền, khay hệ thống và phím tắt thao tác nhanh trên PC
+                  </p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-start">
+                <div className="space-y-1.5">
+                  <Label>Tự động làm mới nền</Label>
+                  <Select
+                    value={String(settings.autoRefreshMinutes)}
+                    onValueChange={(v) =>
+                      updateSettings({ autoRefreshMinutes: Number(v) })
+                    }
+                  >
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="0">Tắt (chỉ làm mới thủ công)</SelectItem>
+                      <SelectItem value="5">Mỗi 5 phút</SelectItem>
+                      <SelectItem value="15">Mỗi 15 phút</SelectItem>
+                      <SelectItem value="30">Mỗi 30 phút</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="sm:pt-5">
+                  <SettingToggleRow
+                    checked={settings.closeToTray}
+                    onChange={(next) => updateSettings({ closeToTray: next })}
+                    label="Thu nhỏ xuống System Tray khi đóng"
+                    description="Khi bật, bấm nút X cửa sổ app PC sẽ ẩn xuống khay hệ thống thay vì thoát hẳn."
+                  />
+                </div>
+              </div>
+
+              <div className="rounded-xl border border-border bg-secondary/40 p-4 space-y-3">
+                <div className="flex items-center gap-2 text-xs font-bold text-foreground">
+                  <Keyboard className="size-4 text-primary" />
+                  <span>Phím tắt bàn phím</span>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 text-xs">
+                  {[
+                    { key: "N", desc: "Thêm giao dịch mới" },
+                    { key: "Ctrl + H", desc: "Ẩn / Hiện số dư" },
+                    { key: "Ctrl + R", desc: "Đồng bộ dữ liệu" },
+                    { key: "Ctrl + ,", desc: "Mở trang Cài đặt" },
+                    { key: "Esc", desc: "Đóng hộp thoại" },
+                  ].map((item) => (
+                    <div
+                      key={item.key}
+                      className="flex items-center justify-between gap-2 rounded-lg border border-border bg-card px-3 py-2"
+                    >
+                      <span className="text-muted-foreground">{item.desc}</span>
+                      <kbd className="rounded-md bg-secondary border border-border px-1.5 py-0.5 font-mono text-[10px] font-bold text-foreground shrink-0">
+                        {item.key}
+                      </kbd>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
+                <p className="text-xs text-muted-foreground">
+                  Khôi phục cài đặt chỉ đặt lại tùy chọn cục bộ trên PC, không ảnh hưởng dữ liệu tài chính.
+                </p>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setResetDialogOpen(true)}
+                  className="hover:border-warning/60 shrink-0"
+                >
+                  <RotateCcw className="size-3.5 text-warning" />
+                  Khôi phục cài đặt mặc định
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* 5. Vùng nguy hiểm & Thông tin ứng dụng */}
+          <Card id="sec-danger" className="border-destructive/35">
+            <CardContent className="p-5 space-y-5">
+              <div className="flex items-center justify-between gap-4 flex-wrap">
+                <div className="flex items-center gap-2.5">
+                  <div className="size-9 rounded-xl bg-destructive/15 flex items-center justify-center text-destructive">
+                    <ShieldAlert className="size-4" />
+                  </div>
+                  <div>
+                    <h3 className="text-base font-bold text-destructive">
+                      Vùng nguy hiểm
+                    </h3>
+                    <p className="text-xs text-muted-foreground">
+                      {storageMode === "cloud"
+                        ? "Xóa mềm toàn bộ 10 bảng dữ liệu trên Supabase Cloud (gắn deleted_at để Android đồng bộ sạch)."
+                        : "Xóa mềm toàn bộ 10 bảng dữ liệu Offline cục bộ trên PC."}
+                    </p>
+                  </div>
+                </div>
+
+                <Button
+                  type="button"
+                  variant="destructive"
+                  size="sm"
+                  onClick={openDeleteModal}
+                >
+                  <AlertTriangle className="size-3.5" />
+                  {storageMode === "cloud"
+                    ? "Xóa toàn bộ dữ liệu trên Cloud"
+                    : "Xóa toàn bộ dữ liệu cục bộ"}
+                </Button>
+              </div>
+
+              <div className="border-t border-border pt-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-muted-foreground">
+                <div className="flex items-center gap-2">
+                  <Info className="size-4 text-primary shrink-0" />
+                  <span>
+                    <strong className="text-foreground">
+                      My Ivy Wallet Desktop
+                    </strong>{" "}
+                    v{appInfo.version} ({appInfo.os}/{appInfo.arch}) • Tauri v2 + React 19 + Supabase
+                  </span>
+                </div>
+                <span className="font-semibold text-foreground/80">
+                  Giấy phép GNU GPL v3.0
                 </span>
               </div>
-              <span className="font-semibold text-[var(--text-secondary)]">
-                Giấy phép GNU GPL v3.0
-              </span>
-            </div>
-          </section>
+            </CardContent>
+          </Card>
         </div>
       </div>
 
-      {/* 2-Step Confirmation Modal for Soft-Deleting All Cloud Data */}
-      {deleteModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-md rounded-3xl border border-[#F53D3D]/40 bg-[var(--bg-surface)] p-6 space-y-4">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2 text-[#F53D3D]">
-                <AlertTriangle className="h-5 w-5" />
-                <h3 className="text-base font-bold">
-                  {deleteStep === 1
-                    ? "Xác nhận xóa toàn bộ dữ liệu?"
-                    : "Bước 2/2 — Xác nhận lần cuối"}
-                </h3>
-              </div>
-              <button
-                type="button"
-                disabled={deletingAll}
-                onClick={() => setDeleteModalOpen(false)}
-                className="text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
+      {/* Reset Local Settings AlertDialog */}
+      <AlertDialog open={resetDialogOpen} onOpenChange={setResetDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Khôi phục cài đặt mặc định?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Toàn bộ tùy chọn giao diện, ngày bắt đầu tháng và phím tắt cục bộ trên PC sẽ được đặt về mặc định. Dữ liệu tài chính trên Cloud/Offline không bị ảnh hưởng.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Hủy</AlertDialogCancel>
+            <AlertDialogAction onClick={confirmResetLocalSettings}>
+              Khôi phục mặc định
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
-            {deleteStep === 1 ? (
-              <div className="space-y-4">
-                <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
+      {/* 2-Step Confirmation AlertDialog for Soft-Deleting All Data */}
+      <AlertDialog
+        open={deleteModalOpen}
+        onOpenChange={(next) => {
+          if (!next && !deletingAll) setDeleteModalOpen(false);
+        }}
+      >
+        <AlertDialogContent className="border-destructive/40">
+          <AlertDialogHeader>
+            <AlertDialogTitle className="flex items-center gap-2 text-destructive">
+              <AlertTriangle className="size-5" />
+              {deleteStep === 1
+                ? "Xác nhận xóa toàn bộ dữ liệu?"
+                : "Bước 2/2 — Xác nhận lần cuối"}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {deleteStep === 1 ? (
+                <>
                   Thao tác này sẽ đánh dấu xóa mềm (<code>deleted_at</code>) toàn bộ giao dịch, tài khoản, danh mục, ngân sách, khoản vay và thẻ{" "}
                   {storageMode === "cloud" ? (
                     <>
@@ -1110,85 +1111,87 @@ export function SettingsView({
                     <strong>cục bộ trên PC</strong>
                   )}
                   . Bạn nên sao lưu JSON trước khi tiếp tục.
-                </p>
-
-                <button
-                  type="button"
-                  disabled={exporting !== null}
-                  onClick={() => void handleExport("json")}
-                  className="w-full inline-flex items-center justify-center gap-2 rounded-xl border border-[#5C3DF5]/40 bg-[#5C3DF5]/10 hover:bg-[#5C3DF5]/20 px-4 py-2.5 text-xs font-bold text-[#7B62F5] dark:text-[#9987F5] transition cursor-pointer"
-                >
-                  {exporting === "json" ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : (
-                    <Download className="h-4 w-4" />
-                  )}
-                  Sao lưu Backup JSON ngay
-                </button>
-
-                <div className="flex justify-end gap-2 pt-2">
-                  <button
-                    type="button"
-                    onClick={() => setDeleteModalOpen(false)}
-                    className="rounded-xl border border-[var(--border-subtle)] px-4 py-2 text-xs font-semibold text-[var(--text-secondary)] cursor-pointer"
-                  >
-                    Hủy
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setDeleteStep(2)}
-                    className="rounded-xl bg-[#F53D3D] hover:bg-[#DC2626] px-4 py-2 text-xs font-bold text-white cursor-pointer"
-                  >
-                    Tôi hiểu, tiếp tục
-                  </button>
-                </div>
-              </div>
-            ) : (
-              <div className="space-y-4">
-                <p className="text-xs text-[var(--text-secondary)]">
+                </>
+              ) : (
+                <>
                   Nhập chính xác chữ{" "}
-                  <code className="rounded bg-[#F53D3D]/15 px-1.5 py-0.5 font-bold text-[#F53D3D]">
+                  <code className="rounded bg-destructive/15 px-1.5 py-0.5 font-mono font-bold text-destructive">
                     DELETE
                   </code>{" "}
                   vào ô bên dưới để xác nhận xóa toàn bộ dữ liệu{" "}
-                  {storageMode === "cloud" ? "trên Cloud" : "cục bộ trên PC"}:
-                </p>
-                <input
-                  type="text"
-                  value={deleteConfirmText}
-                  onChange={(e) => setDeleteConfirmText(e.target.value)}
-                  placeholder="Nhập DELETE"
-                  className="w-full rounded-xl border border-[#F53D3D]/40 bg-[var(--bg-input)] px-3 py-2 text-sm text-[var(--text-primary)] focus:border-[#F53D3D] focus:outline-none"
-                />
+                  {storageMode === "cloud" ? "trên Cloud" : "cục bộ trên PC"}.
+                </>
+              )}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
 
-                <div className="flex justify-end gap-2 pt-2">
-                  <button
-                    type="button"
-                    disabled={deletingAll}
-                    onClick={() => setDeleteStep(1)}
-                    className="rounded-xl border border-[var(--border-subtle)] px-4 py-2 text-xs font-semibold text-[var(--text-secondary)] cursor-pointer"
-                  >
-                    Quay lại
-                  </button>
-                  <button
-                    type="button"
-                    disabled={deletingAll || deleteConfirmText.trim() !== "DELETE"}
-                    onClick={() => void handleConfirmDeleteAll()}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#F53D3D] hover:bg-[#DC2626] px-4 py-2 text-xs font-bold text-white cursor-pointer disabled:opacity-40"
-                  >
-                    {deletingAll && (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    )}
-                    {storageMode === "cloud"
-                      ? "Xóa vĩnh viễn khỏi Cloud"
-                      : "Xóa toàn bộ dữ liệu cục bộ"}
-                  </button>
-                </div>
-              </div>
+          {deleteStep === 1 ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={exporting !== null}
+              onClick={() => void handleExport("json")}
+              className="w-full border-primary/40 bg-primary/10 text-primary hover:bg-primary/20 hover:text-primary"
+            >
+              {exporting === "json" ? (
+                <Loader2 className="size-4 animate-spin" />
+              ) : (
+                <Download className="size-4" />
+              )}
+              Sao lưu Backup JSON ngay
+            </Button>
+          ) : (
+            <Input
+              type="text"
+              value={deleteConfirmText}
+              onChange={(e) => setDeleteConfirmText(e.target.value)}
+              placeholder="Nhập DELETE"
+              className="border-destructive/40 focus-visible:border-destructive focus-visible:ring-destructive/25 font-mono"
+            />
+          )}
+
+          <AlertDialogFooter>
+            {deleteStep === 1 ? (
+              <>
+                <AlertDialogCancel>Hủy</AlertDialogCancel>
+                <Button
+                  type="button"
+                  variant="destructive"
+                  size="sm"
+                  onClick={() => setDeleteStep(2)}
+                >
+                  Tôi hiểu, tiếp tục
+                </Button>
+              </>
+            ) : (
+              <>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={deletingAll}
+                  onClick={() => setDeleteStep(1)}
+                >
+                  Quay lại
+                </Button>
+                <Button
+                  type="button"
+                  variant="destructive"
+                  size="sm"
+                  disabled={deletingAll || deleteConfirmText.trim() !== "DELETE"}
+                  onClick={() => void handleConfirmDeleteAll()}
+                >
+                  {deletingAll && <Loader2 className="size-3.5 animate-spin" />}
+                  {storageMode === "cloud"
+                    ? "Xóa vĩnh viễn khỏi Cloud"
+                    : "Xóa toàn bộ dữ liệu cục bộ"}
+                </Button>
+              </>
             )}
-          </div>
-        </div>
-      )}
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <ImportWizardModal
         open={importModalOpen}
@@ -1199,7 +1202,9 @@ export function SettingsView({
         onImported={async () => {
           await onRefresh();
           await loadCounts();
-          setNotice("Đã nhập dữ liệu và đồng bộ lại toàn bộ số liệu thành công.");
+          toast.success(
+            "Đã nhập dữ liệu và đồng bộ lại toàn bộ số liệu thành công."
+          );
         }}
       />
     </div>

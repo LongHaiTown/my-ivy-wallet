@@ -8,7 +8,6 @@ import {
   CheckCircle2,
   Download,
   Loader2,
-  X,
   ChevronDown,
   ChevronUp,
   ArrowRight,
@@ -28,6 +27,24 @@ import {
   type ImportMode,
   type ImportProgress,
 } from "@/lib/import";
+import { Button } from "@/components/ui/button";
+import { Badge, type BadgeProps } from "@/components/ui/badge";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { cn } from "@/lib/utils";
 
 interface Props {
   open: boolean;
@@ -38,22 +55,25 @@ interface Props {
   onImported: () => Promise<void>;
 }
 
-const FORMAT_BADGE: Record<ImportFormat, { label: string; color: string }> = {
+const FORMAT_BADGE: Record<
+  ImportFormat,
+  { label: string; variant: BadgeProps["variant"] }
+> = {
   ANDROID_BACKUP_JSON: {
     label: "Ivy Android Backup (.zip / .json)",
-    color: "#12B880",
+    variant: "income",
   },
   DESKTOP_CLOUD_JSON: {
     label: "Desktop Cloud Backup (.json)",
-    color: "#5C3DF5",
+    variant: "default",
   },
   CSV_IVY_ANDROID: {
     label: "CSV Ivy Android (15 cột)",
-    color: "#3193F5",
+    variant: "transfer",
   },
   CSV_DESKTOP: {
     label: "CSV Desktop (11 cột)",
-    color: "#F57A3D",
+    variant: "warning",
   },
 };
 
@@ -142,8 +162,6 @@ export function ImportWizardModal({
     defaultCurrency,
   ]);
 
-  if (!open) return null;
-
   function resetWizard() {
     setStep(1);
     setRawFile(null);
@@ -164,7 +182,6 @@ export function ImportWizardModal({
 
   function processLoadedFile(loaded: { fileName: string; content: string }) {
     try {
-      // Validate immediately on load so invalid files stay on step 1 with an error
       parseAndPrepareImport(
         loaded.fileName,
         loaded.content,
@@ -262,37 +279,34 @@ export function ImportWizardModal({
   const activeError = parseError ?? previewState.error;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
-      <div className="w-full max-w-3xl rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6 space-y-5 max-h-[90vh] overflow-y-auto shadow-2xl">
-        {/* Header */}
-        <div className="flex items-center justify-between gap-4">
-          <div>
-            <h2 className="text-lg font-bold text-[var(--text-primary)]">
-              Nhập &amp; Khôi phục dữ liệu
-            </h2>
-            <p className="text-xs text-[var(--text-muted)]">
-              Bước {step}/4 —{" "}
-              {step === 1
-                ? "Chọn file sao lưu hoặc CSV"
-                : step === 2
-                  ? "Xem trước & Kiểm tra khóa ngoại (Dry-run)"
-                  : step === 3
-                    ? "Đang ghi dữ liệu lên Supabase"
-                    : "Kết quả nhập dữ liệu"}
-            </p>
-          </div>
-          <button
-            type="button"
-            disabled={step === 3 || finishing}
-            onClick={handleClose}
-            className="rounded-lg p-1.5 text-[var(--text-muted)] hover:bg-[var(--bg-surface-variant)] hover:text-[var(--text-primary)] cursor-pointer disabled:opacity-40"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!next) handleClose();
+      }}
+    >
+      <DialogContent
+        showCloseButton={step !== 3 && !finishing}
+        className="max-w-3xl max-h-[90vh] overflow-y-auto space-y-1"
+      >
+        <DialogHeader>
+          <DialogTitle className="text-lg">
+            Nhập &amp; Khôi phục dữ liệu
+          </DialogTitle>
+          <DialogDescription>
+            Bước {step}/4 —{" "}
+            {step === 1
+              ? "Chọn file sao lưu hoặc CSV"
+              : step === 2
+                ? "Xem trước & Kiểm tra khóa ngoại (Dry-run)"
+                : step === 3
+                  ? "Đang ghi dữ liệu theo 4 tầng Dependency Order"
+                  : "Kết quả nhập dữ liệu"}
+          </DialogDescription>
+        </DialogHeader>
 
         {/* Stepper Bar */}
-        <div className="grid grid-cols-4 gap-2">
+        <div className="grid grid-cols-4 gap-2 pt-1">
           {[
             { n: 1, label: "1. Chọn file" },
             { n: 2, label: "2. Xem trước" },
@@ -301,13 +315,14 @@ export function ImportWizardModal({
           ].map((s) => (
             <div
               key={s.n}
-              className={`rounded-xl px-3 py-1.5 text-center text-[11px] font-bold border ${
+              className={cn(
+                "rounded-xl px-3 py-1.5 text-center text-[11px] font-bold border transition-colors",
                 step === s.n
-                  ? "border-[#5C3DF5] bg-[#5C3DF5]/15 text-[#7B62F5] dark:text-[#9987F5]"
+                  ? "border-primary bg-primary/15 text-primary"
                   : step > s.n
-                    ? "border-[#12B880]/40 bg-[#12B880]/10 text-[#12B880]"
-                    : "border-[var(--border-subtle)] bg-[var(--bg-input)] text-[var(--text-muted)]"
-              }`}
+                    ? "border-income/40 bg-income/10 text-income"
+                    : "border-border bg-secondary/40 text-muted-foreground"
+              )}
             >
               {s.label}
             </div>
@@ -316,7 +331,7 @@ export function ImportWizardModal({
 
         {/* STEP 1: Pick or Drop File */}
         {step === 1 && (
-          <div className="space-y-4">
+          <div className="space-y-4 pt-2">
             <div
               onDragOver={(e) => {
                 e.preventDefault();
@@ -324,67 +339,67 @@ export function ImportWizardModal({
               }}
               onDragLeave={() => setDragging(false)}
               onDrop={(e) => void handleDrop(e)}
-              className={`rounded-2xl border-2 border-dashed p-8 text-center transition ${
+              className={cn(
+                "rounded-2xl border-2 border-dashed p-8 text-center transition-colors",
                 dragging
-                  ? "border-[#5C3DF5] bg-[#5C3DF5]/10"
-                  : "border-[var(--border-strong)] bg-[var(--bg-input)]/60"
-              }`}
+                  ? "border-primary bg-primary/10"
+                  : "border-border bg-secondary/30"
+              )}
             >
-              <UploadCloud className="h-10 w-10 mx-auto text-[#5C3DF5] dark:text-[#9987F5] mb-3" />
-              <div className="text-sm font-bold text-[var(--text-primary)]">
+              <UploadCloud className="size-10 mx-auto text-primary mb-3" />
+              <div className="text-sm font-bold text-foreground">
                 Kéo thả file vào đây hoặc chọn từ máy tính
               </div>
-              <p className="text-xs text-[var(--text-muted)] mt-1 mb-4">
+              <p className="text-xs text-muted-foreground mt-1 mb-4">
                 Hỗ trợ tự động nhận diện <code>.zip</code> (UTF-16 Android),{" "}
                 <code>.json</code> (Android &amp; Desktop) và <code>.csv</code>{" "}
                 (Ivy 15 cột &amp; Desktop 11 cột)
               </p>
-              <button
+              <Button
                 type="button"
                 disabled={readingFile}
                 onClick={() => void handlePickFile()}
-                className="inline-flex items-center gap-2 rounded-xl bg-[#5C3DF5] hover:bg-[#4B2EE0] px-5 py-2.5 text-xs font-bold text-white transition cursor-pointer disabled:opacity-50"
               >
                 {readingFile ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
+                  <Loader2 className="size-4 animate-spin" />
                 ) : (
-                  <UploadCloud className="h-4 w-4" />
+                  <UploadCloud className="size-4" />
                 )}
                 Chọn file (.zip, .json, .csv)
-              </button>
+              </Button>
             </div>
 
             {activeError && (
-              <div className="rounded-xl border border-[#F53D3D]/35 bg-[#F53D3D]/10 px-4 py-3 text-xs text-[#F56262]">
+              <div className="rounded-xl border border-destructive/35 bg-destructive/10 px-4 py-3 text-xs text-destructive">
                 {activeError}
               </div>
             )}
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-              <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-variant)]/40 p-3.5 space-y-1">
-                <div className="flex items-center gap-2 font-bold text-[#12B880]">
-                  <FileArchive className="h-4 w-4" />
+              <div className="rounded-xl border border-border bg-secondary/40 p-3.5 space-y-1">
+                <div className="flex items-center gap-2 font-bold text-income">
+                  <FileArchive className="size-4" />
                   <span>Backup Android (.zip)</span>
                 </div>
-                <p className="text-[var(--text-muted)]">
+                <p className="text-muted-foreground">
                   Tự giải nén <code>data*.json</code> mã hóa UTF-16 từ app Ivy Wallet Android.
                 </p>
               </div>
-              <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-variant)]/40 p-3.5 space-y-1">
-                <div className="flex items-center gap-2 font-bold text-[#7B62F5] dark:text-[#9987F5]">
-                  <FileJson className="h-4 w-4" />
+              <div className="rounded-xl border border-border bg-secondary/40 p-3.5 space-y-1">
+                <div className="flex items-center gap-2 font-bold text-primary">
+                  <FileJson className="size-4" />
                   <span>Backup JSON (.json)</span>
                 </div>
-                <p className="text-[var(--text-muted)]">
+                <p className="text-muted-foreground">
                   Đọc cả schema Android (camelCase) và schema Desktop 10 bảng (snake_case).
                 </p>
               </div>
-              <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-variant)]/40 p-3.5 space-y-1">
-                <div className="flex items-center gap-2 font-bold text-[#3193F5]">
-                  <FileSpreadsheet className="h-4 w-4" />
+              <div className="rounded-xl border border-border bg-secondary/40 p-3.5 space-y-1">
+                <div className="flex items-center gap-2 font-bold text-transfer">
+                  <FileSpreadsheet className="size-4" />
                   <span>CSV Ivy Wallet (.csv)</span>
                 </div>
-                <p className="text-[var(--text-muted)]">
+                <p className="text-muted-foreground">
                   Hỗ trợ CSV Android 15 cột và CSV Desktop 11 cột (tự tạo tài khoản/danh mục mới).
                 </p>
               </div>
@@ -394,22 +409,15 @@ export function ImportWizardModal({
 
         {/* STEP 2: Dry-run Preview & Mode Configuration */}
         {step === 2 && preview && (
-          <div className="space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-variant)]/40 px-4 py-3">
+          <div className="space-y-4 pt-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-secondary/40 px-4 py-3">
               <div className="text-xs">
-                <span className="text-[var(--text-muted)]">File: </span>
-                <strong className="text-[var(--text-primary)]">
-                  {preview.fileName}
-                </strong>
+                <span className="text-muted-foreground">File: </span>
+                <strong className="text-foreground">{preview.fileName}</strong>
               </div>
-              <span
-                className="rounded-full px-3 py-1 text-[11px] font-bold text-white"
-                style={{
-                  backgroundColor: FORMAT_BADGE[preview.detectedFormat].color,
-                }}
-              >
+              <Badge variant={FORMAT_BADGE[preview.detectedFormat].variant}>
                 {FORMAT_BADGE[preview.detectedFormat].label}
-              </span>
+              </Badge>
             </div>
 
             {/* Table counts */}
@@ -417,12 +425,12 @@ export function ImportWizardModal({
               {COUNT_LABELS.map(({ key, label }) => (
                 <div
                   key={key}
-                  className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-2"
+                  className="rounded-xl border border-border bg-secondary/30 px-3 py-2"
                 >
-                  <div className="text-[10px] text-[var(--text-muted)]">
+                  <div className="text-[10px] text-muted-foreground">
                     {label}
                   </div>
-                  <div className="text-sm font-bold tabular-nums text-[var(--text-primary)]">
+                  <div className="font-mono text-sm font-bold tabular-nums text-foreground">
                     {preview.counts[key].toLocaleString("vi-VN")}
                   </div>
                 </div>
@@ -432,23 +440,26 @@ export function ImportWizardModal({
             {(preview.newEntities.accounts > 0 ||
               preview.newEntities.categories > 0 ||
               preview.newEntities.tags > 0) && (
-              <div className="rounded-xl border border-[#3193F5]/35 bg-[#3193F5]/10 px-4 py-2.5 text-xs text-[#3193F5]">
+              <div className="rounded-xl border border-transfer/35 bg-transfer/10 px-4 py-2.5 text-xs text-transfer">
                 CSV sẽ tự tạo mới:{" "}
-                <strong>{preview.newEntities.accounts}</strong> tài khoản,{" "}
-                <strong>{preview.newEntities.categories}</strong> danh mục,{" "}
-                <strong>{preview.newEntities.tags}</strong> thẻ (tags) chưa có.
+                <strong className="font-mono">{preview.newEntities.accounts}</strong>{" "}
+                tài khoản,{" "}
+                <strong className="font-mono">{preview.newEntities.categories}</strong>{" "}
+                danh mục,{" "}
+                <strong className="font-mono">{preview.newEntities.tags}</strong>{" "}
+                thẻ (tags) chưa có.
               </div>
             )}
 
             {/* Warnings */}
             {preview.warnings.length > 0 && (
-              <div className="rounded-xl border border-[#F57A3D]/40 bg-[#F57A3D]/10 p-3.5 space-y-1.5">
+              <div className="rounded-xl border border-warning/40 bg-warning/10 p-3.5 space-y-1.5">
                 {preview.warnings.map((w) => (
                   <div
                     key={w.code}
-                    className="flex items-start gap-2 text-xs text-[#F57A3D]"
+                    className="flex items-start gap-2 text-xs text-warning"
                   >
-                    <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
+                    <AlertTriangle className="size-4 shrink-0 mt-0.5" />
                     <span>{w.message}</span>
                   </div>
                 ))}
@@ -457,30 +468,30 @@ export function ImportWizardModal({
                     <button
                       type="button"
                       onClick={() => setShowSkippedDetails((v) => !v)}
-                      className="inline-flex items-center gap-1 text-[11px] font-bold text-[var(--text-primary)] hover:underline cursor-pointer"
+                      className="inline-flex items-center gap-1 text-[11px] font-bold text-foreground hover:underline cursor-pointer"
                     >
                       {showSkippedDetails ? (
-                        <ChevronUp className="h-3.5 w-3.5" />
+                        <ChevronUp className="size-3.5" />
                       ) : (
-                        <ChevronDown className="h-3.5 w-3.5" />
+                        <ChevronDown className="size-3.5" />
                       )}
                       {showSkippedDetails
                         ? "Ẩn chi tiết dòng bỏ qua"
                         : `Xem ${preview.skippedRows.length} dòng bỏ qua`}
                     </button>
                     {showSkippedDetails && (
-                      <div className="mt-2 max-h-32 overflow-y-auto rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-2 text-[11px] space-y-1">
+                      <div className="mt-2 max-h-32 overflow-y-auto rounded-lg border border-border bg-card p-2 text-[11px] space-y-1">
                         {preview.skippedRows.slice(0, 50).map((sr, idx) => (
                           <div
                             key={`${sr.table}-${idx}`}
-                            className="text-[var(--text-secondary)]"
+                            className="text-muted-foreground"
                           >
                             <code>{sr.table}</code> ({sr.identifier}):{" "}
                             {sr.reason}
                           </div>
                         ))}
                         {preview.skippedRows.length > 50 && (
-                          <div className="text-[var(--text-muted)]">
+                          <div className="text-muted-foreground">
                             ... và {preview.skippedRows.length - 50} dòng khác.
                           </div>
                         )}
@@ -499,21 +510,20 @@ export function ImportWizardModal({
                   setMode("merge");
                   setReplaceConfirmed(false);
                 }}
-                className={`rounded-xl border p-3.5 text-left transition cursor-pointer ${
+                className={cn(
+                  "rounded-xl border p-3.5 text-left transition-colors cursor-pointer",
                   mode === "merge"
-                    ? "border-[#12B880] bg-[#12B880]/10"
-                    : "border-[var(--border-subtle)] bg-[var(--bg-surface-variant)]/40"
-                }`}
+                    ? "border-income bg-income/10"
+                    : "border-border bg-secondary/40 hover:border-foreground/30"
+                )}
               >
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-[var(--text-primary)]">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-foreground">
                     Gộp / Cập nhật (Khuyến nghị)
                   </span>
-                  <span className="rounded-full bg-[#12B880]/20 px-2 py-0.5 text-[10px] font-bold text-[#12B880]">
-                    An toàn
-                  </span>
+                  <Badge variant="income">An toàn</Badge>
                 </div>
-                <p className="text-[11px] text-[var(--text-muted)] mt-1">
+                <p className="text-[11px] text-muted-foreground mt-1">
                   Giữ dữ liệu hiện có, cập nhật bản ghi trùng UUID và thêm bản ghi mới.
                 </p>
               </button>
@@ -521,22 +531,21 @@ export function ImportWizardModal({
               <button
                 type="button"
                 onClick={() => setMode("replace")}
-                className={`rounded-xl border p-3.5 text-left transition cursor-pointer ${
+                className={cn(
+                  "rounded-xl border p-3.5 text-left transition-colors cursor-pointer",
                   mode === "replace"
-                    ? "border-[#F53D3D] bg-[#F53D3D]/10"
-                    : "border-[var(--border-subtle)] bg-[var(--bg-surface-variant)]/40"
-                }`}
+                    ? "border-destructive bg-destructive/10"
+                    : "border-border bg-secondary/40 hover:border-foreground/30"
+                )}
               >
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-[var(--text-primary)]">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-foreground">
                     Thay thế toàn bộ (Replace)
                   </span>
-                  <span className="rounded-full bg-[#F53D3D]/20 px-2 py-0.5 text-[10px] font-bold text-[#F53D3D]">
-                    Cẩn trọng
-                  </span>
+                  <Badge variant="destructive">Cẩn trọng</Badge>
                 </div>
-                <p className="text-[11px] text-[var(--text-muted)] mt-1">
-                  Xóa mềm toàn bộ dữ liệu Cloud hiện tại rồi mới nhập dữ liệu từ file.
+                <p className="text-[11px] text-muted-foreground mt-1">
+                  Xóa mềm toàn bộ dữ liệu hiện tại rồi mới nhập dữ liệu từ file.
                 </p>
               </button>
             </div>
@@ -544,48 +553,50 @@ export function ImportWizardModal({
             {mode === "merge" &&
               (preview.detectedFormat === "ANDROID_BACKUP_JSON" ||
                 preview.detectedFormat === "DESKTOP_CLOUD_JSON") && (
-                <label className="flex items-center gap-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3.5 py-2.5 text-xs text-[var(--text-primary)] cursor-pointer">
+                <label className="flex items-center gap-2.5 rounded-xl border border-border bg-secondary/30 px-3.5 py-2.5 text-xs text-foreground cursor-pointer">
                   <input
                     type="checkbox"
                     checked={mergeByName}
                     onChange={(e) => setMergeByName(e.target.checked)}
-                    className="h-4 w-4 accent-[#5C3DF5]"
+                    className="size-4 accent-primary"
                   />
                   <span>
-                    Gộp Tài khoản / Danh mục / Tag trùng tên với dữ liệu hiện có trên Cloud (tránh tạo trùng lặp)
+                    Gộp Tài khoản / Danh mục / Tag trùng tên với dữ liệu hiện có (tránh tạo trùng lặp)
                   </span>
                 </label>
               )}
 
             {mode === "replace" && (
-              <div className="rounded-xl border border-[#F53D3D]/40 bg-[#F53D3D]/10 p-3.5 space-y-2.5">
+              <div className="rounded-xl border border-destructive/40 bg-destructive/10 p-3.5 space-y-2.5">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                  <span className="text-xs text-[#F56262] font-medium">
-                    Nên sao lưu bản Cloud hiện tại trước khi thay thế toàn bộ.
+                  <span className="text-xs text-destructive font-medium">
+                    Nên sao lưu dữ liệu hiện tại trước khi thay thế toàn bộ.
                   </span>
-                  <button
+                  <Button
                     type="button"
+                    variant="outline"
+                    size="sm"
                     disabled={backingUpBeforeReplace}
                     onClick={() => void handleBackupFirst()}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-[#5C3DF5]/40 bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-bold text-[#7B62F5] dark:text-[#9987F5] cursor-pointer shrink-0"
+                    className="border-primary/40 text-primary shrink-0"
                   >
                     {backingUpBeforeReplace ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      <Loader2 className="size-3.5 animate-spin" />
                     ) : (
-                      <Download className="h-3.5 w-3.5" />
+                      <Download className="size-3.5" />
                     )}
                     Sao lưu JSON trước
-                  </button>
+                  </Button>
                 </div>
-                <label className="flex items-center gap-2 text-xs text-[var(--text-primary)] cursor-pointer">
+                <label className="flex items-center gap-2 text-xs text-foreground cursor-pointer">
                   <input
                     type="checkbox"
                     checked={replaceConfirmed}
                     onChange={(e) => setReplaceConfirmed(e.target.checked)}
-                    className="h-4 w-4 accent-[#F53D3D]"
+                    className="size-4 accent-destructive"
                   />
                   <span>
-                    Tôi hiểu dữ liệu Cloud hiện tại sẽ bị đánh dấu xóa mềm trước khi nhập.
+                    Tôi hiểu dữ liệu hiện tại sẽ bị đánh dấu xóa mềm trước khi nhập.
                   </span>
                 </label>
               </div>
@@ -593,76 +604,80 @@ export function ImportWizardModal({
 
             {/* Sample 10 Transactions */}
             {preview.sampleTransactions.length > 0 && (
-              <div className="rounded-xl border border-[var(--border-subtle)] overflow-hidden">
-                <div className="bg-[var(--bg-surface-variant)]/60 px-3 py-2 text-[11px] font-bold text-[var(--text-secondary)]">
+              <div className="rounded-xl border border-border overflow-hidden">
+                <div className="bg-secondary/60 px-3 py-2 text-[11px] font-bold text-foreground/85">
                   Xem trước 10 giao dịch mới nhất sẽ nhập
                 </div>
-                <div className="overflow-x-auto max-h-48">
-                  <table className="w-full text-xs">
-                    <thead>
-                      <tr className="border-b border-[var(--border-subtle)] text-left text-[11px] text-[var(--text-muted)]">
-                        <th className="py-2 px-3">Thời gian</th>
-                        <th className="py-2 px-3">Nội dung</th>
-                        <th className="py-2 px-3">Tài khoản</th>
-                        <th className="py-2 px-3 text-right">Số tiền</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-[var(--border-subtle)]">
+                <div className="max-h-48 overflow-y-auto">
+                  <Table className="text-xs">
+                    <TableHeader>
+                      <TableRow className="hover:bg-transparent">
+                        <TableHead className="h-8 text-[11px]">Thời gian</TableHead>
+                        <TableHead className="h-8 text-[11px]">Nội dung</TableHead>
+                        <TableHead className="h-8 text-[11px]">Tài khoản</TableHead>
+                        <TableHead className="h-8 text-[11px] text-right">
+                          Số tiền
+                        </TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
                       {preview.sampleTransactions.map((tx, idx) => (
-                        <tr key={idx}>
-                          <td className="py-1.5 px-3 text-[var(--text-muted)] whitespace-nowrap">
+                        <TableRow key={idx}>
+                          <TableCell className="py-1.5 text-muted-foreground whitespace-nowrap">
                             {formatDateTimeVi(tx.dateTime)}
-                          </td>
-                          <td className="py-1.5 px-3 font-medium text-[var(--text-primary)]">
+                          </TableCell>
+                          <TableCell className="py-1.5 font-medium text-foreground">
                             {tx.title}
-                          </td>
-                          <td className="py-1.5 px-3 text-[var(--text-secondary)]">
+                          </TableCell>
+                          <TableCell className="py-1.5 text-muted-foreground">
                             {tx.accountName}
-                          </td>
-                          <td
-                            className={`py-1.5 px-3 text-right font-bold tabular-nums whitespace-nowrap ${
+                          </TableCell>
+                          <TableCell
+                            className={cn(
+                              "py-1.5 text-right font-mono font-bold tabular-nums whitespace-nowrap",
                               tx.type === "INCOME"
-                                ? "text-[#12B880]"
+                                ? "text-income"
                                 : tx.type === "EXPENSE"
-                                  ? "text-[#F53D3D]"
-                                  : "text-[#3193F5]"
-                            }`}
+                                  ? "text-expense"
+                                  : "text-transfer"
+                            )}
                           >
                             {formatDisplayAmount(
                               tx.amount,
                               defaultCurrency,
                               hideBalance
                             )}
-                          </td>
-                        </tr>
+                          </TableCell>
+                        </TableRow>
                       ))}
-                    </tbody>
-                  </table>
+                    </TableBody>
+                  </Table>
                 </div>
               </div>
             )}
 
             <div className="flex items-center justify-between pt-2">
-              <button
+              <Button
                 type="button"
+                variant="outline"
+                size="sm"
                 onClick={() => {
                   setStep(1);
                   setRawFile(null);
                   setParseError(null);
                 }}
-                className="rounded-xl border border-[var(--border-subtle)] px-4 py-2 text-xs font-semibold text-[var(--text-secondary)] cursor-pointer"
               >
                 Chọn file khác
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
+                variant="income"
                 disabled={mode === "replace" && !replaceConfirmed}
                 onClick={() => void handleStartImport()}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[#12B880] hover:bg-[#10A372] px-5 py-2.5 text-xs font-bold text-white cursor-pointer disabled:opacity-40"
               >
                 Bắt đầu nhập dữ liệu
-                <ArrowRight className="h-3.5 w-3.5" />
-              </button>
+                <ArrowRight className="size-3.5" />
+              </Button>
             </div>
           </div>
         )}
@@ -670,20 +685,17 @@ export function ImportWizardModal({
         {/* STEP 3: Progress */}
         {step === 3 && (
           <div className="py-10 space-y-4 text-center">
-            <Loader2 className="h-10 w-10 animate-spin text-[#5C3DF5] mx-auto" />
-            <div className="text-sm font-bold text-[var(--text-primary)]">
+            <Loader2 className="size-10 animate-spin text-primary mx-auto" />
+            <div className="text-sm font-bold text-foreground">
               {progress.stage}
             </div>
-            <div className="mx-auto max-w-md h-3 rounded-full bg-[var(--bg-surface-variant)] overflow-hidden">
+            <div className="mx-auto max-w-md h-3 rounded-full bg-secondary overflow-hidden">
               <div
-                className="h-full rounded-full transition-all duration-300"
-                style={{
-                  width: `${progress.percent}%`,
-                  background: "linear-gradient(90deg, #5C3DF5 0%, #12B880 100%)",
-                }}
+                className="h-full rounded-full bg-gradient-to-r from-primary to-income transition-all duration-300"
+                style={{ width: `${progress.percent}%` }}
               />
             </div>
-            <div className="text-xs font-bold text-[var(--text-muted)] tabular-nums">
+            <div className="font-mono text-xs font-bold text-muted-foreground tabular-nums">
               {progress.percent}%
             </div>
           </div>
@@ -691,18 +703,19 @@ export function ImportWizardModal({
 
         {/* STEP 4: Result */}
         {step === 4 && result && (
-          <div className="space-y-4">
+          <div className="space-y-4 pt-2">
             <div
-              className={`flex items-center gap-3 rounded-2xl border p-4 ${
+              className={cn(
+                "flex items-center gap-3 rounded-2xl border p-4",
                 result.ok
-                  ? "border-[#12B880]/40 bg-[#12B880]/10 text-[#12B880]"
-                  : "border-[#F57A3D]/40 bg-[#F57A3D]/10 text-[#F57A3D]"
-              }`}
+                  ? "border-income/40 bg-income/10 text-income"
+                  : "border-warning/40 bg-warning/10 text-warning"
+              )}
             >
               {result.ok ? (
-                <CheckCircle2 className="h-6 w-6 shrink-0" />
+                <CheckCircle2 className="size-6 shrink-0" />
               ) : (
-                <AlertTriangle className="h-6 w-6 shrink-0" />
+                <AlertTriangle className="size-6 shrink-0" />
               )}
               <div className="text-xs space-y-0.5">
                 <div className="text-sm font-bold">
@@ -711,7 +724,7 @@ export function ImportWizardModal({
                     : "Nhập dữ liệu hoàn tất kèm một số lỗi"}
                 </div>
                 <div>
-                  Đã ghi lên Supabase theo 4 tầng Dependency Order.{" "}
+                  Đã ghi dữ liệu theo 4 tầng Dependency Order.{" "}
                   {result.skippedCount > 0 &&
                     `(Đã bỏ qua ${result.skippedCount} dòng không hợp lệ khi kiểm tra trước.)`}
                 </div>
@@ -722,12 +735,12 @@ export function ImportWizardModal({
               {COUNT_LABELS.map(({ key, label }) => (
                 <div
                   key={key}
-                  className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 py-2"
+                  className="rounded-xl border border-border bg-secondary/30 px-3 py-2"
                 >
-                  <div className="text-[10px] text-[var(--text-muted)]">
+                  <div className="text-[10px] text-muted-foreground">
                     {label}
                   </div>
-                  <div className="text-sm font-bold tabular-nums text-[var(--text-primary)]">
+                  <div className="font-mono text-sm font-bold tabular-nums text-foreground">
                     {result.importedCounts[key].toLocaleString("vi-VN")}
                   </div>
                 </div>
@@ -735,7 +748,7 @@ export function ImportWizardModal({
             </div>
 
             {result.errors.length > 0 && (
-              <div className="rounded-xl border border-[#F53D3D]/35 bg-[#F53D3D]/10 p-3 text-xs text-[#F56262] space-y-1 max-h-36 overflow-y-auto">
+              <div className="rounded-xl border border-destructive/35 bg-destructive/10 p-3 text-xs text-destructive space-y-1 max-h-36 overflow-y-auto">
                 {result.errors.map((errMsg, idx) => (
                   <div key={idx}>• {errMsg}</div>
                 ))}
@@ -743,19 +756,18 @@ export function ImportWizardModal({
             )}
 
             <div className="flex justify-end pt-2">
-              <button
+              <Button
                 type="button"
                 disabled={finishing}
                 onClick={() => void handleDone()}
-                className="inline-flex items-center gap-2 rounded-xl bg-[#5C3DF5] hover:bg-[#4B2EE0] px-5 py-2.5 text-xs font-bold text-white cursor-pointer disabled:opacity-50"
               >
-                {finishing && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                {finishing && <Loader2 className="size-3.5 animate-spin" />}
                 Hoàn tất &amp; Làm mới dữ liệu
-              </button>
+              </Button>
             </div>
           </div>
         )}
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }
