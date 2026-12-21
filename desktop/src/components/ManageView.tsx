@@ -16,7 +16,11 @@ import type {
   BudgetProgress,
   CategoryRow,
 } from "@/lib/finance";
-import { argbIntToHex, formatDisplayAmount } from "@/lib/format";
+import {
+  argbIntToHex,
+  formatDisplayAmount,
+  parseRawAmount,
+} from "@/lib/format";
 import { useSettings } from "@/lib/settings";
 import {
   saveAccount,
@@ -36,6 +40,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { AmountInput } from "@/components/ui/amount-input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -250,7 +255,7 @@ export function ManageView({
       const res = await saveBudget({
         id: editingBudId,
         name: budName,
-        amount: Number(budAmount),
+        amount: parseRawAmount(budAmount),
         categoryIds: budCatIds,
         accountIds: budAccIds,
         orderId: budgetsProgress.length,
@@ -952,15 +957,12 @@ export function ManageView({
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="bud-amount">Hạn mức / tháng (VND) *</Label>
-                <Input
+                <AmountInput
                   id="bud-amount"
-                  type="number"
-                  min="1"
-                  step="any"
                   required
                   value={budAmount}
-                  onChange={(e) => setBudAmount(e.target.value)}
-                  className="font-mono tabular-nums"
+                  onValueChange={setBudAmount}
+                  placeholder="5,000,000"
                 />
               </div>
             </div>

@@ -15,7 +15,9 @@ import {
 } from "@/lib/actions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { AmountInput } from "@/components/ui/amount-input";
 import { Label } from "@/components/ui/label";
+import { parseRawAmount } from "@/lib/format";
 import {
   Dialog,
   DialogContent,
@@ -132,13 +134,18 @@ export function TransactionModal({
     setError(null);
     setSaving(true);
     try {
+      const parsedAmount = parseRawAmount(amount);
+      const parsedToAmount =
+        type === "TRANSFER" && toAmount.trim()
+          ? parseRawAmount(toAmount)
+          : null;
+
       const payload = {
         type,
-        amount: Number(amount),
+        amount: parsedAmount,
         accountId,
         toAccountId: type === "TRANSFER" ? toAccountId : null,
-        toAmount:
-          type === "TRANSFER" && toAmount.trim() ? Number(toAmount) : null,
+        toAmount: parsedToAmount,
         categoryId: type === "TRANSFER" ? null : categoryId || null,
         title: title.trim() || null,
         description: description.trim() || null,
@@ -252,17 +259,13 @@ export function TransactionModal({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-1.5">
                 <Label htmlFor="tx-amount">Số tiền (VND) *</Label>
-                <Input
+                <AmountInput
                   id="tx-amount"
-                  type="number"
-                  step="any"
-                  min="0"
                   required
                   autoFocus
                   value={amount}
-                  onChange={(e) => setAmount(e.target.value)}
-                  placeholder="50000"
-                  className="font-mono tabular-nums"
+                  onValueChange={setAmount}
+                  placeholder="50,000"
                 />
               </div>
               <div className="space-y-1.5">
@@ -345,15 +348,11 @@ export function TransactionModal({
                 <Label htmlFor="tx-to-amount">
                   Số tiền nhận ở tài khoản đích (để trống nếu cùng tiền tệ)
                 </Label>
-                <Input
+                <AmountInput
                   id="tx-to-amount"
-                  type="number"
-                  step="any"
-                  min="0"
                   value={toAmount}
-                  onChange={(e) => setToAmount(e.target.value)}
+                  onValueChange={setToAmount}
                   placeholder="Mặc định bằng số tiền gửi"
-                  className="font-mono tabular-nums"
                 />
               </div>
             )}
