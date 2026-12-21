@@ -1,6 +1,6 @@
 [package]
 name = "my-ivy-wallet-desktop"
-version = "0.1.0"
+version = "0.2.0"
 description = "My Ivy Wallet - Personal Finance Desktop Companion (Tauri v2 + Rust)"
 authors = ["LongHaiTown"]
 edition = "2021"
