@@ -157,6 +157,7 @@ export const vi = {
   "txModal.selectDestAccount": "Chọn tài khoản đích",
   "txModal.categoryLabel": "Danh mục",
   "txModal.noCategoryOption": "— Chưa phân loại —",
+  "txModal.clearCategory": "Bỏ chọn",
   "txModal.toAmountLabel": "Số tiền nhận ở tài khoản đích (để trống nếu cùng tiền tệ)",
   "txModal.toAmountPlaceholder": "Mặc định bằng số tiền gửi",
   "txModal.titleLabel": "Tiêu đề",
