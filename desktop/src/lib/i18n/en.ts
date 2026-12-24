@@ -155,6 +155,7 @@ export const en = {
   "txModal.selectDestAccount": "Select destination account",
   "txModal.categoryLabel": "Category",
   "txModal.noCategoryOption": "— Uncategorized —",
+  "txModal.clearCategory": "Clear",
   "txModal.toAmountLabel": "Destination amount (leave blank if same currency)",
   "txModal.toAmountPlaceholder": "Defaults to sent amount",
   "txModal.titleLabel": "Title",

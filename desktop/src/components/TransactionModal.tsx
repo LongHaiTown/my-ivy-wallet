@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Loader2, Trash2 } from "lucide-react";
+import { Loader2, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import type {
   AccountRow,
@@ -13,11 +13,16 @@ import {
   updateTransaction,
   type TxType,
 } from "@/lib/actions";
+import { IvyIcon } from "@/components/IvyIcon";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { AmountInput } from "@/components/ui/amount-input";
 import { Label } from "@/components/ui/label";
-import { parseRawAmount } from "@/lib/format";
+import {
+  argbIntToHex,
+  getContrastColor,
+  parseRawAmount,
+} from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
 import { useSettings } from "@/lib/settings";
 import {
@@ -38,16 +43,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { cn } from "@/lib/utils";
-
-const NO_CATEGORY_VALUE = "__NONE__";
 
 interface Props {
   open: boolean;
@@ -135,6 +131,41 @@ export function TransactionModal({
     );
   }
 
+  function handleTypeChange(nextType: TxType) {
+    setType(nextType);
+    if (
+      nextType === "TRANSFER" &&
+      accountId &&
+      toAccountId === accountId &&
+      accounts.length > 1
+    ) {
+      const fallbackDest = accounts.find((a) => a.id !== accountId);
+      if (fallbackDest) {
+        setToAccountId(fallbackDest.id);
+      }
+    }
+  }
+
+  function handleSelectFromAccount(nextId: string) {
+    setAccountId(nextId);
+    if (type === "TRANSFER" && nextId === toAccountId && accounts.length > 1) {
+      const fallbackDest = accounts.find((a) => a.id !== nextId);
+      if (fallbackDest) {
+        setToAccountId(fallbackDest.id);
+      }
+    }
+  }
+
+  function handleSelectToAccount(nextId: string) {
+    setToAccountId(nextId);
+    if (type === "TRANSFER" && nextId === accountId && accounts.length > 1) {
+      const fallbackSrc = accounts.find((a) => a.id !== nextId);
+      if (fallbackSrc) {
+        setAccountId(fallbackSrc.id);
+      }
+    }
+  }
+
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setError(null);
@@ -208,7 +239,7 @@ export function TransactionModal({
           if (!nextOpen && !saving) onClose();
         }}
       >
-        <DialogContent className="max-w-lg p-0 overflow-hidden gap-0">
+        <DialogContent className="sm:max-w-xl p-0 overflow-hidden gap-0">
           <DialogHeader className="border-b border-border px-6 py-4">
             <DialogTitle>
               {editingTx ? t("txModal.editTitle") : t("txModal.createTitle")}
@@ -246,7 +277,7 @@ export function TransactionModal({
                 <button
                   key={tab.id}
                   type="button"
-                  onClick={() => setType(tab.id)}
+                  onClick={() => handleTypeChange(tab.id)}
                   className={cn(
                     "rounded-xl py-2 text-xs font-bold transition-all cursor-pointer",
                     type === tab.id
@@ -288,71 +319,225 @@ export function TransactionModal({
               </div>
             </div>
 
-            {/* Accounts & Category */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="space-y-1.5">
+            {/* Accounts */}
+            <div className="space-y-3">
+              <div className="space-y-2">
                 <Label>
                   {type === "TRANSFER"
                     ? t("txModal.fromAccountLabel")
                     : t("txModal.accountLabel")}
                 </Label>
-                <Select value={accountId} onValueChange={setAccountId}>
-                  <SelectTrigger>
-                    <SelectValue placeholder={t("txModal.selectAccount")} />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {accounts.map((a) => (
-                      <SelectItem key={a.id} value={a.id}>
-                        {a.name} ({a.currency ?? defaultCurrency})
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                {accounts.length === 0 ? (
+                  <p className="text-xs text-muted-foreground italic">
+                    {t("overview.noAccountsTitle")}
+                  </p>
+                ) : (
+                  <div
+                    role="radiogroup"
+                    aria-label={
+                      type === "TRANSFER"
+                        ? t("txModal.fromAccountLabel")
+                        : t("txModal.accountLabel")
+                    }
+                    className="flex flex-wrap gap-2 max-h-32 overflow-y-auto pr-1"
+                  >
+                    {accounts.map((acc) => {
+                      const selected = acc.id === accountId;
+                      const hex = argbIntToHex(acc.color);
+                      const contrast = getContrastColor(hex);
+                      const accCurrency = acc.currency ?? defaultCurrency;
+                      return (
+                        <button
+                          key={acc.id}
+                          type="button"
+                          role="radio"
+                          aria-checked={selected}
+                          onClick={() => handleSelectFromAccount(acc.id)}
+                          style={
+                            selected
+                              ? { backgroundColor: hex, color: contrast }
+                              : undefined
+                          }
+                          className={cn(
+                            "inline-flex items-center gap-2 rounded-full px-3.5 py-2 text-xs font-semibold border transition-all cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background",
+                            selected
+                              ? "border-transparent shadow-xs"
+                              : "border-border bg-card text-foreground hover:bg-secondary/80 hover:border-foreground/20"
+                          )}
+                        >
+                          <IvyIcon
+                            name={acc.icon}
+                            className="size-4 shrink-0"
+                            fallback="account"
+                          />
+                          <span className="truncate max-w-[160px]">
+                            {acc.name}
+                          </span>
+                          {accCurrency !== defaultCurrency && (
+                            <span
+                              className={cn(
+                                "text-[10px] font-mono uppercase",
+                                selected ? "opacity-80" : "text-muted-foreground"
+                              )}
+                            >
+                              {accCurrency}
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
 
               {type === "TRANSFER" ? (
-                <div className="space-y-1.5">
+                <div className="space-y-2">
                   <Label>{t("txModal.toAccountLabel")}</Label>
-                  <Select value={toAccountId} onValueChange={setToAccountId}>
-                    <SelectTrigger>
-                      <SelectValue
-                        placeholder={t("txModal.selectDestAccount")}
-                      />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {accounts.map((a) => (
-                        <SelectItem key={a.id} value={a.id}>
-                          {a.name} ({a.currency ?? defaultCurrency})
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                  {accounts.length === 0 ? (
+                    <p className="text-xs text-muted-foreground italic">
+                      {t("overview.noAccountsTitle")}
+                    </p>
+                  ) : (
+                    <div
+                      role="radiogroup"
+                      aria-label={t("txModal.toAccountLabel")}
+                      className="flex flex-wrap gap-2 max-h-32 overflow-y-auto pr-1"
+                    >
+                      {accounts.map((acc) => {
+                        const selected = acc.id === toAccountId;
+                        const isSameAsSource =
+                          accounts.length > 1 && acc.id === accountId;
+                        const hex = argbIntToHex(acc.color);
+                        const contrast = getContrastColor(hex);
+                        const accCurrency = acc.currency ?? defaultCurrency;
+                        return (
+                          <button
+                            key={acc.id}
+                            type="button"
+                            role="radio"
+                            aria-checked={selected}
+                            disabled={isSameAsSource}
+                            onClick={() => handleSelectToAccount(acc.id)}
+                            style={
+                              selected
+                                ? { backgroundColor: hex, color: contrast }
+                                : undefined
+                            }
+                            className={cn(
+                              "inline-flex items-center gap-2 rounded-full px-3.5 py-2 text-xs font-semibold border transition-all outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background",
+                              isSameAsSource
+                                ? "opacity-40 cursor-not-allowed border-border bg-secondary/40 text-muted-foreground"
+                                : selected
+                                  ? "border-transparent shadow-xs cursor-pointer"
+                                  : "border-border bg-card text-foreground hover:bg-secondary/80 hover:border-foreground/20 cursor-pointer"
+                            )}
+                          >
+                            <IvyIcon
+                              name={acc.icon}
+                              className="size-4 shrink-0"
+                              fallback="account"
+                            />
+                            <span className="truncate max-w-[160px]">
+                              {acc.name}
+                            </span>
+                            {accCurrency !== defaultCurrency && (
+                              <span
+                                className={cn(
+                                  "text-[10px] font-mono uppercase",
+                                  selected
+                                    ? "opacity-80"
+                                    : "text-muted-foreground"
+                                )}
+                              >
+                                {accCurrency}
+                              </span>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
               ) : (
-                <div className="space-y-1.5">
-                  <Label>{t("txModal.categoryLabel")}</Label>
-                  <Select
-                    value={categoryId || NO_CATEGORY_VALUE}
-                    onValueChange={(v) =>
-                      setCategoryId(v === NO_CATEGORY_VALUE ? "" : v)
-                    }
-                  >
-                    <SelectTrigger>
-                      <SelectValue
-                        placeholder={t("txModal.noCategoryOption")}
-                      />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value={NO_CATEGORY_VALUE}>
-                        {t("txModal.noCategoryOption")}
-                      </SelectItem>
-                      {categories.map((c) => (
-                        <SelectItem key={c.id} value={c.id}>
-                          {c.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <Label>{t("txModal.categoryLabel")}</Label>
+                    {categoryId ? (
+                      <button
+                        type="button"
+                        onClick={() => setCategoryId("")}
+                        className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors cursor-pointer"
+                      >
+                        <X className="size-3" />
+                        {t("txModal.clearCategory")}
+                      </button>
+                    ) : (
+                      <span className="text-[11px] text-muted-foreground">
+                        {t("common.uncategorized")}
+                      </span>
+                    )}
+                  </div>
+                  {categories.length === 0 ? (
+                    <p className="text-xs text-muted-foreground italic">
+                      {t("manage.noCategoriesTitle")}
+                    </p>
+                  ) : (
+                    <div
+                      role="radiogroup"
+                      aria-label={t("txModal.categoryLabel")}
+                      className="flex flex-wrap gap-2 max-h-44 overflow-y-auto pr-1"
+                    >
+                      {categories.map((cat) => {
+                        const selected = cat.id === categoryId;
+                        const hex = argbIntToHex(cat.color);
+                        const contrast = getContrastColor(hex);
+                        return (
+                          <button
+                            key={cat.id}
+                            type="button"
+                            role="radio"
+                            aria-checked={selected}
+                            onClick={() =>
+                              setCategoryId(selected ? "" : cat.id)
+                            }
+                            style={
+                              selected
+                                ? { backgroundColor: hex, color: contrast }
+                                : undefined
+                            }
+                            className={cn(
+                              "inline-flex items-center gap-2 rounded-full pl-1.5 pr-3.5 py-1.5 text-xs border transition-all cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background",
+                              selected
+                                ? "border-transparent font-semibold shadow-xs"
+                                : "border-border bg-card text-foreground font-medium hover:bg-secondary/80 hover:border-foreground/20"
+                            )}
+                          >
+                            <span
+                              className="inline-flex size-6 items-center justify-center rounded-full shrink-0"
+                              style={
+                                selected
+                                  ? {
+                                      backgroundColor:
+                                        "color-mix(in srgb, currentColor 16%, transparent)",
+                                      color: contrast,
+                                    }
+                                  : { backgroundColor: hex, color: contrast }
+                              }
+                            >
+                              <IvyIcon
+                                name={cat.icon}
+                                className="size-3.5"
+                                fallback="category"
+                              />
+                            </span>
+                            <span className="truncate max-w-[160px]">
+                              {cat.name}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
               )}
             </div>
