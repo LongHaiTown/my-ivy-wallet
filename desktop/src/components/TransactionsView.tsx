@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import {
   Plus,
   Search,
@@ -6,6 +6,8 @@ import {
   ArrowDownRight,
   ArrowUpRight,
   ArrowLeftRight,
+  ArrowRight,
+  Calendar,
   Pencil,
   ChevronLeft,
   ChevronRight,
@@ -63,6 +65,29 @@ interface Props {
 }
 
 const PAGE_SIZE = 50;
+const SCHEDULED_GROUP_KEY = "__SCHEDULED__";
+
+function toLocalDateKey(date: Date): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, "0");
+  const d = String(date.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+function formatDateGroupLabel(date: Date, lang: "vi" | "en"): string {
+  const dd = String(date.getDate()).padStart(2, "0");
+  const mm = String(date.getMonth() + 1).padStart(2, "0");
+  const yyyy = date.getFullYear();
+  if (lang === "vi") {
+    return `Ngày ${dd}/${mm}/${yyyy}`;
+  }
+  return new Intl.DateTimeFormat("en-US", {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  }).format(date);
+}
 
 export function TransactionsView({
   transactions,
@@ -186,6 +211,47 @@ export function TransactionsView({
     safePage * PAGE_SIZE
   );
 
+  const groupedPageItems = useMemo(() => {
+    const groupsMap = new Map<
+      string,
+      {
+        key: string;
+        date: Date | null;
+        items: TransactionRow[];
+        income: number;
+        expense: number;
+      }
+    >();
+
+    for (const tx of pageItems) {
+      const date = tx.date_time ? new Date(tx.date_time) : null;
+      const key = date ? toLocalDateKey(date) : SCHEDULED_GROUP_KEY;
+      let group = groupsMap.get(key);
+      if (!group) {
+        group = { key, date, items: [], income: 0, expense: 0 };
+        groupsMap.set(key, group);
+      }
+      group.items.push(tx);
+
+      if (tx.date_time) {
+        const amt = Number(tx.amount) || 0;
+        if (tx.type === "INCOME") group.income += amt;
+        else if (tx.type === "EXPENSE") group.expense += amt;
+        else if (treatTransfersAsIncomeExpense && tx.type === "TRANSFER") {
+          group.expense += amt;
+          group.income += tx.to_amount !== null ? Number(tx.to_amount) || 0 : amt;
+        }
+      }
+    }
+
+    return Array.from(groupsMap.values());
+  }, [pageItems, treatTransfersAsIncomeExpense]);
+
+  const todayKey = toLocalDateKey(new Date());
+  const yesterdayDate = new Date();
+  yesterdayDate.setDate(yesterdayDate.getDate() - 1);
+  const yesterdayKey = toLocalDateKey(yesterdayDate);
+
   function resetFilters() {
     setSearch("");
     setMonthFilter("ALL");
@@ -194,6 +260,55 @@ export function TransactionsView({
     setCategoryFilter("ALL");
     setTagFilter("ALL");
     setPage(1);
+  }
+
+  function handleFilterByCategory(catId: string) {
+    setCategoryFilter(catId);
+    setAccountFilter("ALL");
+    setTypeFilter("ALL");
+    setTagFilter("ALL");
+    setSearch("");
+    setPage(1);
+  }
+
+  function handleFilterByAccount(accId: string) {
+    setAccountFilter(accId);
+    setCategoryFilter("ALL");
+    setTypeFilter("ALL");
+    setTagFilter("ALL");
+    setSearch("");
+    setPage(1);
+  }
+
+  function renderAccountBadge(account: AccountRow | undefined) {
+    if (!account) {
+      return <span className="text-xs text-muted-foreground">?</span>;
+    }
+    const active = accountFilter === account.id;
+    return (
+      <button
+        type="button"
+        title={t("tx.filterByAccount", { name: account.name })}
+        onClick={(e) => {
+          e.stopPropagation();
+          handleFilterByAccount(account.id);
+        }}
+        className={cn(
+          "inline-flex items-center gap-2 rounded-full border pl-1 pr-2.5 py-0.5 text-xs font-medium whitespace-nowrap transition-colors cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-ring",
+          active
+            ? "border-primary bg-primary/15 text-primary"
+            : "border-border bg-secondary text-foreground hover:border-primary/50 hover:bg-primary/10"
+        )}
+      >
+        <IvyColorBadge
+          colorHex={argbIntToHex(account.color)}
+          icon={account.icon}
+          size="sm"
+          fallback="account"
+        />
+        <span>{account.name}</span>
+      </button>
+    );
   }
 
   const hasActiveFilter =
@@ -494,125 +609,224 @@ export function TransactionsView({
               </TableRow>
             </TableHeader>
             <TableBody>
-              {pageItems.map((tx) => {
-                const acc = accountMap.get(tx.account_id);
-                const toAcc = tx.to_account_id
-                  ? accountMap.get(tx.to_account_id)
-                  : undefined;
-                const cat = tx.category_id
-                  ? categoryMap.get(tx.category_id)
-                  : undefined;
-                const txTags = (txTagsMap[tx.id] ?? [])
-                  .map((tid) => tagMap.get(tid))
-                  .filter((tagItem): tagItem is TagRow => Boolean(tagItem));
-                const amt = Number(tx.amount) || 0;
+              {groupedPageItems.map((group) => {
+                const relativeBadge =
+                  group.key === todayKey
+                    ? t("tx.today")
+                    : group.key === yesterdayKey
+                      ? t("tx.yesterday")
+                      : null;
 
                 return (
-                  <TableRow
-                    key={tx.id}
-                    onClick={() => onEditTransaction(tx)}
-                    className="cursor-pointer"
-                  >
-                    <TableCell className="pl-4 text-xs text-muted-foreground whitespace-nowrap">
-                      {formatDateTimeVi(tx.date_time, lang)}
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex items-center gap-2">
-                        {tx.type === "INCOME" && (
-                          <ArrowDownRight className="size-4 text-income shrink-0" />
-                        )}
-                        {tx.type === "EXPENSE" && (
-                          <ArrowUpRight className="size-4 text-expense shrink-0" />
-                        )}
-                        {tx.type === "TRANSFER" && (
-                          <ArrowLeftRight className="size-4 text-transfer shrink-0" />
-                        )}
-                        <span className="font-semibold text-foreground">
-                          {tx.title || cat?.name || tx.type}
-                        </span>
-                      </div>
-                      {tx.description && (
-                        <p className="text-xs text-muted-foreground mt-0.5 line-clamp-1">
-                          {tx.description}
-                        </p>
-                      )}
-                      {txTags.length > 0 && (
-                        <div className="flex flex-wrap gap-1 mt-1">
-                          {txTags.map((tagItem) => (
-                            <Badge
-                              key={tagItem.id}
-                              variant="default"
-                              className="rounded-md px-1.5 py-0 text-[10px]"
-                            >
-                              #{tagItem.name}
-                            </Badge>
-                          ))}
+                  <Fragment key={group.key}>
+                    <TableRow className="bg-muted/60 hover:bg-muted/60 border-t border-border">
+                      <TableCell colSpan={6} className="py-2 px-4">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex items-center gap-2">
+                            <Calendar className="size-3.5 text-muted-foreground shrink-0" />
+                            <span className="text-xs font-bold text-foreground">
+                              {group.date
+                                ? formatDateGroupLabel(group.date, lang)
+                                : t("common.scheduled")}
+                            </span>
+                            {relativeBadge && (
+                              <Badge
+                                variant="secondary"
+                                className="rounded-full px-2 py-0 text-[10px] font-semibold"
+                              >
+                                {relativeBadge}
+                              </Badge>
+                            )}
+                            <span className="text-[11px] text-muted-foreground">
+                              ({t("common.transactionsCount", {
+                                count: group.items.length,
+                              })})
+                            </span>
+                          </div>
+
+                          {(group.income > 0 || group.expense > 0) && (
+                            <div className="flex items-center gap-3 text-xs font-mono tabular-nums">
+                              {hideBalance ? (
+                                <span className="text-muted-foreground">
+                                  {HIDDEN_AMOUNT_MASK}
+                                </span>
+                              ) : (
+                                <>
+                                  {group.income > 0 && !hideIncome && (
+                                    <span className="text-income font-semibold">
+                                      +
+                                      {formatDisplayAmount(
+                                        group.income,
+                                        defaultCurrency,
+                                        false,
+                                        lang
+                                      )}
+                                    </span>
+                                  )}
+                                  {group.expense > 0 && (
+                                    <span className="text-expense font-semibold">
+                                      -
+                                      {formatDisplayAmount(
+                                        group.expense,
+                                        defaultCurrency,
+                                        false,
+                                        lang
+                                      )}
+                                    </span>
+                                  )}
+                                </>
+                              )}
+                            </div>
+                          )}
                         </div>
-                      )}
-                    </TableCell>
-                    <TableCell>
-                      {cat ? (
-                        <span className="inline-flex items-center gap-2 rounded-full border border-border bg-secondary pl-1 pr-2.5 py-0.5 text-xs font-medium text-foreground whitespace-nowrap">
-                          <IvyColorBadge
-                            colorHex={argbIntToHex(cat.color)}
-                            icon={cat.icon}
-                            size="sm"
-                            fallback="category"
-                          />
-                          {cat.name}
-                        </span>
-                      ) : (
-                        <span className="text-xs text-muted-foreground">
-                          {t("common.none")}
-                        </span>
-                      )}
-                    </TableCell>
-                    <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
-                      {tx.type === "TRANSFER"
-                        ? `${acc?.name ?? "?"} → ${toAcc?.name ?? "?"}`
-                        : acc?.name ?? "?"}
-                    </TableCell>
-                    <TableCell
-                      className={cn(
-                        "text-right font-mono font-bold tabular-nums whitespace-nowrap",
-                        tx.type === "INCOME"
-                          ? "text-income"
-                          : tx.type === "EXPENSE"
-                            ? "text-expense"
-                            : "text-transfer"
-                      )}
-                    >
-                      {hideBalance
-                        ? HIDDEN_AMOUNT_MASK
-                        : `${
-                            tx.type === "INCOME"
-                              ? "+"
-                              : tx.type === "EXPENSE"
-                                ? "-"
-                                : ""
-                          }${formatDisplayAmount(
-                            amt,
-                            acc?.currency || defaultCurrency,
-                            false,
-                            lang
-                          )}`}
-                    </TableCell>
-                    <TableCell
-                      className="pr-4 text-right whitespace-nowrap"
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={() => onEditTransaction(tx)}
-                        className="h-7 px-2.5 text-xs"
-                      >
-                        <Pencil className="size-3" />
-                        {t("common.edit")}
-                      </Button>
-                    </TableCell>
-                  </TableRow>
+                      </TableCell>
+                    </TableRow>
+
+                    {group.items.map((tx) => {
+                      const acc = accountMap.get(tx.account_id);
+                      const toAcc = tx.to_account_id
+                        ? accountMap.get(tx.to_account_id)
+                        : undefined;
+                      const cat = tx.category_id
+                        ? categoryMap.get(tx.category_id)
+                        : undefined;
+                      const txTags = (txTagsMap[tx.id] ?? [])
+                        .map((tid) => tagMap.get(tid))
+                        .filter((tagItem): tagItem is TagRow =>
+                          Boolean(tagItem)
+                        );
+                      const amt = Number(tx.amount) || 0;
+
+                      return (
+                        <TableRow
+                          key={tx.id}
+                          onClick={() => onEditTransaction(tx)}
+                          className="cursor-pointer"
+                        >
+                          <TableCell className="pl-4 text-xs text-muted-foreground whitespace-nowrap">
+                            {formatDateTimeVi(tx.date_time, lang)}
+                          </TableCell>
+                          <TableCell>
+                            <div className="flex items-center gap-2">
+                              {tx.type === "INCOME" && (
+                                <ArrowDownRight className="size-4 text-income shrink-0" />
+                              )}
+                              {tx.type === "EXPENSE" && (
+                                <ArrowUpRight className="size-4 text-expense shrink-0" />
+                              )}
+                              {tx.type === "TRANSFER" && (
+                                <ArrowLeftRight className="size-4 text-transfer shrink-0" />
+                              )}
+                              <span className="font-semibold text-foreground">
+                                {tx.title || cat?.name || tx.type}
+                              </span>
+                            </div>
+                            {tx.description && (
+                              <p className="text-xs text-muted-foreground mt-0.5 line-clamp-1">
+                                {tx.description}
+                              </p>
+                            )}
+                            {txTags.length > 0 && (
+                              <div className="flex flex-wrap gap-1 mt-1">
+                                {txTags.map((tagItem) => (
+                                  <Badge
+                                    key={tagItem.id}
+                                    variant="default"
+                                    className="rounded-md px-1.5 py-0 text-[10px]"
+                                  >
+                                    #{tagItem.name}
+                                  </Badge>
+                                ))}
+                              </div>
+                            )}
+                          </TableCell>
+                          <TableCell>
+                            {cat ? (
+                              <button
+                                type="button"
+                                title={t("tx.filterByCategory", {
+                                  name: cat.name,
+                                })}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleFilterByCategory(cat.id);
+                                }}
+                                className={cn(
+                                  "inline-flex items-center gap-2 rounded-full border pl-1 pr-2.5 py-0.5 text-xs font-medium whitespace-nowrap transition-colors cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                                  categoryFilter === cat.id
+                                    ? "border-primary bg-primary/15 text-primary"
+                                    : "border-border bg-secondary text-foreground hover:border-primary/50 hover:bg-primary/10"
+                                )}
+                              >
+                                <IvyColorBadge
+                                  colorHex={argbIntToHex(cat.color)}
+                                  icon={cat.icon}
+                                  size="sm"
+                                  fallback="category"
+                                />
+                                <span>{cat.name}</span>
+                              </button>
+                            ) : (
+                              <span className="text-xs text-muted-foreground">
+                                {t("common.none")}
+                              </span>
+                            )}
+                          </TableCell>
+                          <TableCell className="whitespace-nowrap">
+                            {tx.type === "TRANSFER" ? (
+                              <div className="inline-flex items-center gap-1.5">
+                                {renderAccountBadge(acc)}
+                                <ArrowRight className="size-3.5 text-muted-foreground shrink-0" />
+                                {renderAccountBadge(toAcc)}
+                              </div>
+                            ) : (
+                              renderAccountBadge(acc)
+                            )}
+                          </TableCell>
+                          <TableCell
+                            className={cn(
+                              "text-right font-mono font-bold tabular-nums whitespace-nowrap",
+                              tx.type === "INCOME"
+                                ? "text-income"
+                                : tx.type === "EXPENSE"
+                                  ? "text-expense"
+                                  : "text-transfer"
+                            )}
+                          >
+                            {hideBalance
+                              ? HIDDEN_AMOUNT_MASK
+                              : `${
+                                  tx.type === "INCOME"
+                                    ? "+"
+                                    : tx.type === "EXPENSE"
+                                      ? "-"
+                                      : ""
+                                }${formatDisplayAmount(
+                                  amt,
+                                  acc?.currency || defaultCurrency,
+                                  false,
+                                  lang
+                                )}`}
+                          </TableCell>
+                          <TableCell
+                            className="pr-4 text-right whitespace-nowrap"
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              onClick={() => onEditTransaction(tx)}
+                              className="h-7 px-2.5 text-xs"
+                            >
+                              <Pencil className="size-3" />
+                              {t("common.edit")}
+                            </Button>
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
+                  </Fragment>
                 );
               })}
             </TableBody>
