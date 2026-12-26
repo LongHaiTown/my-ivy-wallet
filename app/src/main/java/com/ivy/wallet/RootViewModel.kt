@@ -4,8 +4,11 @@ import android.content.Intent
 import androidx.biometric.BiometricPrompt
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.ivy.base.legacy.DarkThemePreset
+import com.ivy.base.legacy.LightThemePreset
 import com.ivy.base.legacy.SharedPrefs
 import com.ivy.base.legacy.Theme
+import com.ivy.base.legacy.UiStyle
 import com.ivy.base.legacy.stringRes
 import com.ivy.base.model.TransactionType
 import com.ivy.data.db.dao.read.SettingsDao
@@ -64,6 +67,21 @@ class RootViewModel @Inject constructor(
                 val theme = settingsDao.findAll().firstOrNull()?.theme
                     ?: if (systemDarkMode) Theme.DARK else Theme.LIGHT
                 ivyContext.switchTheme(theme)
+                ivyContext.switchLightThemePreset(
+                    LightThemePreset.fromKey(
+                        sharedPrefs.getString(SharedPrefs.LIGHT_THEME_PRESET, null)
+                    )
+                )
+                ivyContext.switchDarkThemePreset(
+                    DarkThemePreset.fromKey(
+                        sharedPrefs.getString(SharedPrefs.DARK_THEME_PRESET, null)
+                    )
+                )
+                ivyContext.switchUiStyle(
+                    UiStyle.fromKey(
+                        sharedPrefs.getString(SharedPrefs.UI_STYLE, null)
+                    )
+                )
 
                 ivyContext.initStartDayOfMonthInMemory(sharedPrefs = sharedPrefs)
             }

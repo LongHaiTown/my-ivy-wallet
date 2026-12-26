@@ -212,7 +212,11 @@ fun BoxWithConstraintsScope.HomeUi(
             } then2 onEvent,
             onSkipAllTransactions = {
                 skipAllModalVisible = true
-            }
+            },
+            totalNetWorth = uiState.totalNetWorth,
+            savingBalance = uiState.savingBalance,
+            incomeDeltaPercent = uiState.incomeDeltaPercent,
+            expenseDeltaPercent = uiState.expenseDeltaPercent,
         )
     }
 
@@ -316,7 +320,11 @@ fun HomeLazyColumn(
     onHiddenIncomeClick: () -> Unit,
     onSkipTransaction: (Transaction) -> Unit,
     onSkipAllTransactions: (List<Transaction>) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    totalNetWorth: BigDecimal = balance,
+    savingBalance: BigDecimal = BigDecimal.ZERO,
+    incomeDeltaPercent: Int? = null,
+    expenseDeltaPercent: Int? = null,
 ) {
     val ivyContext = ivyWalletCtx()
 
@@ -358,7 +366,11 @@ fun HomeLazyColumn(
                 onHiddenBalanceClick = onHiddenBalanceClick,
                 percentExpanded = 1f,
                 hideIncome = hideIncome,
-                onHiddenIncomeClick = onHiddenIncomeClick
+                onHiddenIncomeClick = onHiddenIncomeClick,
+                totalNetWorth = totalNetWorth,
+                savingBalance = savingBalance,
+                incomeDeltaPercent = incomeDeltaPercent,
+                expenseDeltaPercent = expenseDeltaPercent,
             )
         }
         item {

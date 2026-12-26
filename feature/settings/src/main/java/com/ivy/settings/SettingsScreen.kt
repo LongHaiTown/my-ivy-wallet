@@ -37,7 +37,10 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.ivy.base.legacy.DarkThemePreset
+import com.ivy.base.legacy.LightThemePreset
 import com.ivy.base.legacy.Theme
+import com.ivy.base.legacy.UiStyle
 import com.ivy.design.l0_system.UI
 import com.ivy.design.l0_system.style
 import com.ivy.design.l1_buildingBlocks.IconScale
@@ -86,8 +89,20 @@ fun BoxWithConstraintsScope.SettingsScreen() {
     UI(
         currencyCode = uiState.currencyCode,
         theme = uiState.currentTheme,
+        uiStyle = uiState.uiStyle,
+        lightThemePreset = uiState.lightThemePreset,
+        darkThemePreset = uiState.darkThemePreset,
         onSwitchTheme = {
             viewModel.onEvent(SettingsEvent.SwitchTheme)
+        },
+        onSetUiStyle = {
+            viewModel.onEvent(SettingsEvent.SetUiStyle(it))
+        },
+        onSetLightThemePreset = {
+            viewModel.onEvent(SettingsEvent.SetLightThemePreset(it))
+        },
+        onSetDarkThemePreset = {
+            viewModel.onEvent(SettingsEvent.SetDarkThemePreset(it))
         },
         lockApp = uiState.lockApp,
         showNotifications = uiState.showNotifications,
@@ -151,7 +166,13 @@ fun BoxWithConstraintsScope.SettingsScreen() {
 private fun BoxWithConstraintsScope.UI(
     currencyCode: String,
     theme: Theme,
+    uiStyle: UiStyle = UiStyle.LEGACY,
+    lightThemePreset: LightThemePreset = LightThemePreset.IVY_CLASSIC,
+    darkThemePreset: DarkThemePreset = DarkThemePreset.SLATE_INDIGO,
     onSwitchTheme: () -> Unit,
+    onSetUiStyle: (UiStyle) -> Unit = {},
+    onSetLightThemePreset: (LightThemePreset) -> Unit = {},
+    onSetDarkThemePreset: (DarkThemePreset) -> Unit = {},
     lockApp: Boolean,
     nameLocalAccount: String?,
     languageOptionVisible: Boolean,
@@ -313,6 +334,17 @@ private fun BoxWithConstraintsScope.UI(
             ) {
                 onSwitchTheme()
             }
+
+            Spacer(Modifier.height(12.dp))
+
+            AppearanceSection(
+                uiStyle = uiStyle,
+                lightThemePreset = lightThemePreset,
+                darkThemePreset = darkThemePreset,
+                onSetUiStyle = onSetUiStyle,
+                onSetLightThemePreset = onSetLightThemePreset,
+                onSetDarkThemePreset = onSetDarkThemePreset,
+            )
 
             Spacer(Modifier.height(12.dp))
 

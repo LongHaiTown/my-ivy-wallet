@@ -12,8 +12,12 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import com.ivy.base.legacy.Theme
+import com.ivy.base.legacy.UiStyle
 import com.ivy.design.api.IvyDesign
 import com.ivy.design.system.IvyMaterial3Theme
+import com.ivy.design.system.colors.ThemePaletteSpec
+import com.ivy.design.system.colors.darkPresetPalette
+import com.ivy.design.system.colors.lightPresetPalette
 
 @Deprecated("Old design system. Use `:ivy-design` and Material3")
 val LocalIvyColors = compositionLocalOf<IvyColors> { error("No IvyColors") }
@@ -23,6 +27,10 @@ val LocalIvyTypography = compositionLocalOf<IvyTypography> { error("No IvyTypogr
 
 @Deprecated("Old design system. Use `:ivy-design` and Material3")
 val LocalIvyShapes = compositionLocalOf<IvyShapes> { error("No IvyShapes") }
+
+val LocalUiStyle = compositionLocalOf { UiStyle.LEGACY }
+
+val LocalActiveThemePalette = compositionLocalOf<ThemePaletteSpec?> { null }
 
 @Deprecated("Old design system. Use `:ivy-design` and Material3")
 object UI {
@@ -50,14 +58,22 @@ fun IvyTheme(
     isDarkTheme: Boolean = isSystemInDarkTheme(),
     content: @Composable () -> Unit
 ) {
+    val ivyContext = design.context()
     val colors = design.colors(theme, isDarkTheme)
     val typography = design.typography()
     val shapes = design.shapes()
+    val activePalette = when {
+        theme == Theme.AMOLED_DARK -> null
+        colors.isLight -> ivyContext.lightThemePreset?.let { lightPresetPalette(it) }
+        else -> ivyContext.darkThemePreset?.let { darkPresetPalette(it) }
+    }
 
     CompositionLocalProvider(
         LocalIvyColors provides colors,
         LocalIvyTypography provides typography,
-        LocalIvyShapes provides shapes
+        LocalIvyShapes provides shapes,
+        LocalUiStyle provides ivyContext.uiStyle,
+        LocalActiveThemePalette provides activePalette,
     ) {
         val view = LocalView.current
         if (!view.isInEditMode && view.context is Activity) {
@@ -72,6 +88,8 @@ fun IvyTheme(
         IvyMaterial3Theme(
             dark = !colors.isLight,
             isTrueBlack = theme == Theme.AMOLED_DARK,
+            lightPreset = ivyContext.lightThemePreset,
+            darkPreset = ivyContext.darkThemePreset,
             content = content,
         )
     }

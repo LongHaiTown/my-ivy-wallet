@@ -2,6 +2,7 @@ package com.ivy.legacy.ui.component.transaction
 
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -36,6 +37,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.ivy.base.legacy.LegacyTag
 import com.ivy.base.legacy.Transaction
+import com.ivy.base.legacy.UiStyle
 import com.ivy.base.model.TransactionType
 import com.ivy.data.model.Category
 import com.ivy.data.model.CategoryId
@@ -46,8 +48,11 @@ import com.ivy.design.api.LocalTimeConverter
 import com.ivy.design.api.LocalTimeFormatter
 import com.ivy.design.api.LocalTimeProvider
 import com.ivy.design.l0_system.BlueLight
+import com.ivy.design.l0_system.LocalActiveThemePalette
+import com.ivy.design.l0_system.LocalUiStyle
 import com.ivy.design.l0_system.UI
 import com.ivy.design.l0_system.style
+import com.ivy.design.utils.thenIf
 import com.ivy.design.l1_buildingBlocks.IvyText
 import com.ivy.design.l1_buildingBlocks.SpacerHor
 import com.ivy.legacy.IvyWalletPreview
@@ -103,18 +108,31 @@ fun TransactionCard(
     onSkipTransaction: (Transaction) -> Unit = {},
     onClick: (Transaction) -> Unit,
 ) {
+    val isModern = LocalUiStyle.current == UiStyle.MODERN
+    val palette = LocalActiveThemePalette.current
+    val cardBg = if (isModern) {
+        palette?.surface ?: UI.colors.medium
+    } else {
+        UI.colors.medium
+    }
+    val cardShape = UI.shapes.r4
+    val cardBorder = palette?.border ?: UI.colors.gray.copy(alpha = 0.22f)
+
     Column(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp)
             .padding(top = 12.dp)
-            .clip(UI.shapes.r4)
+            .clip(cardShape)
+            .thenIf(isModern) {
+                border(width = 1.dp, color = cardBorder, shape = cardShape)
+            }
             .clickable {
                 if (baseData.accounts.find { it.id == transaction.accountId } != null) {
                     onClick(transaction)
                 }
             }
-            .background(UI.colors.medium, UI.shapes.r4)
+            .background(cardBg, cardShape)
             .testTag("transaction_card")
     ) {
         // TODO: Optimize this
