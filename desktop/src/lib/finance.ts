@@ -148,6 +148,94 @@ export function formatFinancialPeriodLabel(
   return `Kỳ ${month}/${year} (từ ngày ${startDay})`;
 }
 
+export function shiftPeriodKey(periodKey: string, deltaMonths: number): string {
+  const [yearStr, monthStr] = periodKey.split("-");
+  const year = Number(yearStr);
+  const month = Number(monthStr);
+  if (!Number.isFinite(year) || !Number.isFinite(month)) {
+    const fallback = new Date();
+    fallback.setMonth(fallback.getMonth() + deltaMonths);
+    return getMonthKey(fallback);
+  }
+  return getMonthKey(new Date(year, month - 1 + deltaMonths, 1));
+}
+
+export function periodKeyToReferenceDate(
+  periodKey: string,
+  startDayOfMonth = 1
+): Date {
+  const [yearStr, monthStr] = periodKey.split("-");
+  const year = Number(yearStr);
+  const month = Number(monthStr);
+  const startDay = Math.min(28, Math.max(1, Math.trunc(startDayOfMonth || 1)));
+  if (!Number.isFinite(year) || !Number.isFinite(month)) {
+    return new Date();
+  }
+  return new Date(year, month - 1, startDay);
+}
+
+export function computePeriodPacePercent(
+  periodKey: string,
+  startDayOfMonth = 1,
+  now = new Date()
+): number | null {
+  const startDay = Math.min(28, Math.max(1, Math.trunc(startDayOfMonth || 1)));
+  if (periodKey !== getFinancialPeriodKey(now, startDay)) return null;
+  const [yearStr, monthStr] = periodKey.split("-");
+  const year = Number(yearStr);
+  const month = Number(monthStr);
+  if (!Number.isFinite(year) || !Number.isFinite(month)) return null;
+  const start = new Date(year, month - 1, startDay).getTime();
+  const end = new Date(year, month, startDay).getTime();
+  if (end <= start) return null;
+  return Math.min(100, Math.max(0, Math.round(((now.getTime() - start) / (end - start)) * 100)));
+}
+
+export function computeMomDeltaPercent(
+  current: number,
+  previous: number
+): number | null {
+  if (previous <= 0) return null;
+  return Math.round(((current - previous) / previous) * 100);
+}
+
+export function computeAccountPeriodFlows(
+  transactions: TransactionRow[],
+  targetMonthKey: string,
+  options?: FinancialPeriodOptions
+): Record<string, { income: number; expense: number }> {
+  const startDayOfMonth = options?.startDayOfMonth ?? 1;
+  const treatTransfers = options?.treatTransfersAsIncomeExpense ?? false;
+  const flows: Record<string, { income: number; expense: number }> = {};
+
+  const ensure = (id: string) => {
+    if (!flows[id]) {
+      flows[id] = { income: 0, expense: 0 };
+    }
+    return flows[id];
+  };
+
+  for (const tx of transactions) {
+    if (tx.deleted_at || !tx.date_time) continue;
+    const mk = getFinancialPeriodKey(new Date(tx.date_time), startDayOfMonth);
+    if (mk !== targetMonthKey) continue;
+    const amt = Number(tx.amount) || 0;
+    if (tx.type === "INCOME") {
+      ensure(tx.account_id).income += amt;
+    } else if (tx.type === "EXPENSE") {
+      ensure(tx.account_id).expense += amt;
+    } else if (treatTransfers && tx.type === "TRANSFER") {
+      ensure(tx.account_id).expense += amt;
+      if (tx.to_account_id) {
+        const toAmt = tx.to_amount !== null ? Number(tx.to_amount) || 0 : amt;
+        ensure(tx.to_account_id).income += toAmt;
+      }
+    }
+  }
+
+  return flows;
+}
+
 export function computeMonthlySummary(
   transactions: TransactionRow[],
   targetMonthKey: string,
@@ -236,7 +324,8 @@ export function computeCategorySpending(
   categories: CategoryRow[],
   targetMonthKey: string,
   argbToHex: (c: number | null) => string,
-  startDayOfMonth = 1
+  startDayOfMonth = 1,
+  uncategorizedLabel = "Uncategorized"
 ): CategorySpendPoint[] {
   const catMap = new Map(categories.map((c) => [c.id, c]));
   const totals = new Map<string, number>();
@@ -258,7 +347,7 @@ export function computeCategorySpending(
       const cat = catMap.get(categoryId);
       return {
         categoryId,
-        name: cat?.name ?? "Chưa phân loại",
+        name: cat?.name ?? uncategorizedLabel,
         color: cat ? argbToHex(cat.color) : "#74747A",
         icon: cat?.icon ?? null,
         amount,

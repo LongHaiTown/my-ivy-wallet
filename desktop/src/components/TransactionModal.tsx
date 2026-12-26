@@ -26,13 +26,13 @@ import {
 import { useI18n } from "@/lib/i18n";
 import { useSettings } from "@/lib/settings";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -233,26 +233,39 @@ export function TransactionModal({
 
   return (
     <>
-      <Dialog
+      <Sheet
         open={open}
         onOpenChange={(nextOpen) => {
           if (!nextOpen && !saving) onClose();
         }}
       >
-        <DialogContent className="sm:max-w-xl p-0 overflow-hidden gap-0">
-          <DialogHeader className="border-b border-border px-6 py-4">
-            <DialogTitle>
-              {editingTx ? t("txModal.editTitle") : t("txModal.createTitle")}
-            </DialogTitle>
-            <DialogDescription>
+        <SheetContent side="right" className="p-0 overflow-hidden gap-0">
+          <SheetHeader className="shrink-0 border-b border-border px-6 py-4 pr-12">
+            <div className="flex items-center gap-2.5">
+              <span
+                className={cn(
+                  "size-2.5 rounded-full shrink-0",
+                  type === "INCOME"
+                    ? "bg-income"
+                    : type === "EXPENSE"
+                      ? "bg-expense"
+                      : "bg-primary"
+                )}
+              />
+              <SheetTitle>
+                {editingTx ? t("txModal.editTitle") : t("txModal.createTitle")}
+              </SheetTitle>
+            </div>
+            <SheetDescription>
               {editingTx ? t("txModal.editDesc") : t("txModal.createDesc")}
-            </DialogDescription>
-          </DialogHeader>
+            </SheetDescription>
+          </SheetHeader>
 
           <form
             onSubmit={handleSubmit}
-            className="p-6 space-y-4 max-h-[80vh] overflow-y-auto"
+            className="flex flex-1 flex-col min-h-0"
           >
+            <div className="flex-1 overflow-y-auto px-6 py-5 space-y-4">
             {/* Type Switcher */}
             <div className="grid grid-cols-3 gap-1.5 rounded-2xl bg-secondary p-1 border border-border">
               {(
@@ -612,9 +625,10 @@ export function TransactionModal({
                 {error}
               </div>
             )}
+            </div>
 
-            {/* Footer Actions */}
-            <DialogFooter className="flex-row items-center justify-between sm:justify-between pt-3 border-t border-border">
+            {/* Sticky Footer Actions */}
+            <SheetFooter className="shrink-0 flex-row items-center justify-between sm:justify-between border-t border-border bg-card px-6 py-4">
               <div>
                 {editingTx && (
                   <Button
@@ -653,10 +667,10 @@ export function TransactionModal({
                     : t("txModal.createButton")}
                 </Button>
               </div>
-            </DialogFooter>
+            </SheetFooter>
           </form>
-        </DialogContent>
-      </Dialog>
+        </SheetContent>
+      </Sheet>
 
       {/* Soft Delete Confirmation AlertDialog */}
       <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>

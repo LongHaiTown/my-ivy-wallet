@@ -16,6 +16,7 @@ import {
   Cloud,
   PanelLeftClose,
   PanelLeftOpen,
+  Search,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -82,6 +83,7 @@ interface AppShellProps {
   refreshing: boolean;
   onRefresh: () => void;
   onQuickAdd: () => void;
+  onOpenCommandPalette: () => void;
   onSignOut: () => void;
   children: ReactNode;
 }
@@ -103,25 +105,52 @@ export function AppShell({
   refreshing,
   onRefresh,
   onQuickAdd,
+  onOpenCommandPalette,
   onSignOut,
   children,
 }: AppShellProps) {
   const { t } = useI18n();
-  const [collapsed, setCollapsed] = useState(() => {
+  const [userCollapsed, setUserCollapsed] = useState(() => {
     try {
       return window.localStorage.getItem(SIDEBAR_STORAGE_KEY) === "1";
     } catch {
       return false;
     }
   });
+  const [isCompactViewport, setIsCompactViewport] = useState(() => {
+    if (typeof window === "undefined") return false;
+    return window.matchMedia("(max-width: 1023px)").matches;
+  });
+  const [compactOverride, setCompactOverride] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const mq = window.matchMedia("(max-width: 1023px)");
+    const handleChange = (event: MediaQueryListEvent) => {
+      setIsCompactViewport(event.matches);
+      setCompactOverride(null);
+    };
+    setIsCompactViewport(mq.matches);
+    mq.addEventListener("change", handleChange);
+    return () => mq.removeEventListener("change", handleChange);
+  }, []);
 
   useEffect(() => {
     try {
-      window.localStorage.setItem(SIDEBAR_STORAGE_KEY, collapsed ? "1" : "0");
+      window.localStorage.setItem(SIDEBAR_STORAGE_KEY, userCollapsed ? "1" : "0");
     } catch {
       // Ignore storage write errors in restricted environments.
     }
-  }, [collapsed]);
+  }, [userCollapsed]);
+
+  const collapsed = isCompactViewport ? (compactOverride ?? true) : userCollapsed;
+  const setCollapsed = (next: boolean) => {
+    if (isCompactViewport) {
+      setCompactOverride(next);
+    } else {
+      setUserCollapsed(next);
+    }
+  };
 
   const currentNav =
     NAV_ITEMS.find((item) => item.id === activeTab) ?? NAV_ITEMS[0];
@@ -144,7 +173,7 @@ export function AppShell({
         {/* Collapsible Desktop Sidebar */}
         <aside
           className={cn(
-            "flex h-full shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground transition-[width] duration-200 ease-out",
+            "flex h-full min-h-0 shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground transition-[width] duration-200 ease-out",
             collapsed ? "w-[68px]" : "w-[240px]"
           )}
         >
@@ -234,7 +263,7 @@ export function AppShell({
           </div>
 
           {/* Primary Navigation */}
-          <nav className="flex-1 space-y-1 px-2.5 py-1 overflow-y-auto">
+          <nav className="flex-1 min-h-0 space-y-1 px-2.5 py-1 overflow-y-auto">
             {NAV_ITEMS.map(({ id, labelKey, icon: Icon }) => {
               const label = t(labelKey);
               const active = activeTab === id;
@@ -270,7 +299,7 @@ export function AppShell({
           </nav>
 
           {/* Sidebar Footer: Storage Status & Expand Toggle */}
-          <div className="mt-auto border-t border-sidebar-border p-3 space-y-2">
+          <div className="mt-auto shrink-0 border-t border-sidebar-border p-2.5 space-y-1.5">
             {!collapsed ? (
               <>
                 <button
@@ -406,7 +435,7 @@ export function AppShell({
         {/* Main Content Column */}
         <div className="flex flex-1 flex-col min-w-0 overflow-hidden">
           {/* Sticky Utility Topbar */}
-          <header className="flex h-14 shrink-0 items-center justify-between gap-4 border-b border-border bg-card/90 px-6 backdrop-blur-sm">
+          <header className="flex h-14 shrink-0 items-center justify-between gap-2 sm:gap-4 border-b border-border bg-card/90 px-3.5 sm:px-6 backdrop-blur-sm">
             <div className="min-w-0">
               <h1 className="truncate text-sm font-bold tracking-tight text-foreground">
                 {t(currentNav.pageTitleKey)}
@@ -419,6 +448,34 @@ export function AppShell({
             </div>
 
             <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={onOpenCommandPalette}
+                className="hidden sm:inline-flex items-center gap-2 rounded-xl border border-border bg-secondary/60 hover:bg-secondary px-3 py-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors cursor-pointer mr-1"
+              >
+                <Search className="size-3.5 shrink-0" />
+                <span className="pr-3">{t("shell.quickSearch")}</span>
+                <kbd className="rounded-md border border-border bg-card px-1.5 py-0.5 font-mono text-[10px] font-semibold text-muted-foreground">
+                  Ctrl K
+                </kbd>
+              </button>
+
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon-sm"
+                    onClick={onOpenCommandPalette}
+                    aria-label={t("shell.quickSearch")}
+                    className="sm:hidden"
+                  >
+                    <Search className="size-4" />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>{t("shell.quickSearch")}</TooltipContent>
+              </Tooltip>
+
               <Tooltip>
                 <TooltipTrigger asChild>
                   <Button
@@ -488,8 +545,10 @@ export function AppShell({
           </header>
 
           {/* Scrollable Page Viewport */}
-          <main className="flex-1 overflow-y-auto">
-            <div className="mx-auto max-w-7xl px-6 py-6">{children}</div>
+          <main className="flex-1 overflow-y-auto @container/main">
+            <div className="mx-auto max-w-7xl px-3.5 py-4 @md/main:px-6 @md/main:py-6">
+              {children}
+            </div>
           </main>
         </div>
       </div>

@@ -14,13 +14,18 @@ import {
 } from "@/lib/localDb";
 import {
   computeAccountBalances,
+  computeAccountPeriodFlows,
   computeBudgetsProgress,
   computeCategorySpending,
   computeLast6MonthsTrend,
+  computeMomDeltaPercent,
   computeMonthlySummary,
+  computePeriodPacePercent,
   formatFinancialPeriodLabel,
   getFinancialPeriodKey,
   isValidAndroidTransaction,
+  periodKeyToReferenceDate,
+  shiftPeriodKey,
   type TransactionRow,
 } from "@/lib/finance";
 import { argbIntToHex } from "@/lib/format";
@@ -35,11 +40,15 @@ import { DashboardSkeleton } from "@/components/layout/PageSkeleton";
 import { EmptyState } from "@/components/layout/EmptyState";
 import { Button } from "@/components/ui/button";
 import { Toaster } from "@/components/ui/sonner";
-import { OverviewView } from "@/components/OverviewView";
-import { TransactionsView } from "@/components/TransactionsView";
+import { OverviewView, type OverviewTxFilter } from "@/components/OverviewView";
+import {
+  TransactionsView,
+  type TransactionsInitialFilter,
+} from "@/components/TransactionsView";
 import { ManageView } from "@/components/ManageView";
 import { SettingsView } from "@/components/SettingsView";
 import { TransactionModal } from "@/components/TransactionModal";
+import { CommandPalette } from "@/components/CommandPalette";
 
 export function App() {
   const { settings, updateSettings } = useSettings();
@@ -57,6 +66,12 @@ export function App() {
 
   const [txModalOpen, setTxModalOpen] = useState(false);
   const [editingTx, setEditingTx] = useState<TransactionRow | null>(null);
+  const [commandOpen, setCommandOpen] = useState(false);
+  const [selectedPeriodKey, setSelectedPeriodKey] = useState<string | null>(
+    null
+  );
+  const [txInitialFilter, setTxInitialFilter] =
+    useState<TransactionsInitialFilter | null>(null);
 
   const storageMode: DataStorageMode = session ? "cloud" : "local";
   const isReadyToUse = Boolean(session || onboarded);
@@ -143,13 +158,18 @@ export function App() {
     return () => window.clearInterval(id);
   }, [isReadyToUse, settings.autoRefreshMinutes, loadData]);
 
-  // Global keyboard shortcuts: N (New TX), Ctrl+H (Hide Balance), Ctrl+R (Sync), Ctrl+, (Settings)
+    // Global keyboard shortcuts: Ctrl+K (Command Palette), N (New TX), Ctrl+H (Hide Balance), Ctrl+R (Sync), Ctrl+, (Settings)
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
       if (!isReadyToUse) return;
       const mod = (e.ctrlKey || e.metaKey) && !e.altKey;
       const key = e.key.toLowerCase();
 
+      if (mod && key === "k") {
+        e.preventDefault();
+        setCommandOpen((prev) => !prev);
+        return;
+      }
       if (mod && key === "h") {
         e.preventDefault();
         updateSettings({ hideBalance: !settings.hideBalance });
@@ -166,7 +186,7 @@ export function App() {
         return;
       }
 
-      if (txModalOpen) return;
+      if (txModalOpen || commandOpen) return;
       const tag = (e.target as HTMLElement | null)?.tagName;
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
       if (key === "n" && !e.ctrlKey && !e.metaKey && !e.altKey) {
@@ -177,7 +197,14 @@ export function App() {
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [isReadyToUse, txModalOpen, settings.hideBalance, updateSettings, loadData]);
+  }, [
+    isReadyToUse,
+    txModalOpen,
+    commandOpen,
+    settings.hideBalance,
+    updateSettings,
+    loadData,
+  ]);
 
   async function handleContinueOffline(options: OfflineOnboardingOptions) {
     updateSettings({
@@ -225,19 +252,28 @@ export function App() {
     const now = new Date();
     const startDay = settings.startDayOfMonth;
     const currentMonthKey = getFinancialPeriodKey(now, startDay);
-    const latestDatedTx = validTransactions.find((t) => t.date_time !== null);
-    const referenceDate =
+    const latestDatedTx = validTransactions.find((tx) => tx.date_time !== null);
+    const defaultReferenceDate =
       validTransactions.some(
-        (t) =>
-          t.date_time &&
-          getFinancialPeriodKey(new Date(t.date_time), startDay) === currentMonthKey
+        (tx) =>
+          tx.date_time &&
+          getFinancialPeriodKey(new Date(tx.date_time), startDay) ===
+            currentMonthKey
       ) || !latestDatedTx?.date_time
         ? now
         : new Date(latestDatedTx.date_time);
 
-    const activeMonthKey = getFinancialPeriodKey(referenceDate, startDay);
+    const defaultPeriodKey = getFinancialPeriodKey(
+      defaultReferenceDate,
+      startDay
+    );
+    const activePeriodKey = selectedPeriodKey ?? defaultPeriodKey;
+    const isCurrentPeriod = activePeriodKey === defaultPeriodKey;
+    const referenceDate = periodKeyToReferenceDate(activePeriodKey, startDay);
+    const previousPeriodKey = shiftPeriodKey(activePeriodKey, -1);
+
     const activeMonthLabel = formatFinancialPeriodLabel(
-      activeMonthKey,
+      activePeriodKey,
       startDay,
       lang
     );
@@ -250,9 +286,39 @@ export function App() {
 
     const monthly = computeMonthlySummary(
       validTransactions,
-      activeMonthKey,
+      activePeriodKey,
       periodOptions
     );
+    const prevMonthly = computeMonthlySummary(
+      validTransactions,
+      previousPeriodKey,
+      periodOptions
+    );
+    const incomeDeltaPercent = computeMomDeltaPercent(
+      monthly.income,
+      prevMonthly.income
+    );
+    const expenseDeltaPercent = computeMomDeltaPercent(
+      monthly.expense,
+      prevMonthly.expense
+    );
+    const periodPacePercent = computePeriodPacePercent(
+      activePeriodKey,
+      startDay,
+      now
+    );
+    const accountPeriodFlows = computeAccountPeriodFlows(
+      validTransactions,
+      activePeriodKey,
+      periodOptions
+    );
+    const periodTransactions = validTransactions.filter(
+      (tx) =>
+        tx.date_time !== null &&
+        getFinancialPeriodKey(new Date(tx.date_time), startDay) ===
+          activePeriodKey
+    );
+
     const trend6m = computeLast6MonthsTrend(
       validTransactions,
       referenceDate,
@@ -261,14 +327,15 @@ export function App() {
     const categorySpending = computeCategorySpending(
       validTransactions,
       categories,
-      activeMonthKey,
+      activePeriodKey,
       argbIntToHex,
-      startDay
+      startDay,
+      t("common.uncategorized")
     );
     const budgetsProgress = computeBudgetsProgress(
       budgets,
       validTransactions,
-      activeMonthKey,
+      activePeriodKey,
       startDay
     );
 
@@ -281,18 +348,39 @@ export function App() {
 
     return {
       validTransactions,
+      periodTransactions,
       accountsWithBalance,
       availableBalance,
       savingBalance,
       totalNetWorth,
+      activePeriodKey,
+      isCurrentPeriod,
       activeMonthLabel,
       monthly,
+      incomeDeltaPercent,
+      expenseDeltaPercent,
+      periodPacePercent,
+      accountPeriodFlows,
       trend6m,
       categorySpending,
       budgetsProgress,
       categoryUsage,
     };
-  }, [bundle, settings.startDayOfMonth, settings.treatTransfersAsIncomeExpense, lang]);
+  }, [
+    bundle,
+    selectedPeriodKey,
+    settings.startDayOfMonth,
+    settings.treatTransfersAsIncomeExpense,
+    lang,
+    t,
+  ]);
+
+  const navigateToTransactions = useCallback((filter?: OverviewTxFilter) => {
+    if (filter && (filter.accountId || filter.categoryId || filter.monthKey)) {
+      setTxInitialFilter({ ...filter, nonce: Date.now() });
+    }
+    setActiveTab("transactions");
+  }, []);
 
   function cycleTheme() {
     const nextMap: Record<ThemeMode, ThemeMode> = {
@@ -352,6 +440,7 @@ export function App() {
           setEditingTx(null);
           setTxModalOpen(true);
         }}
+        onOpenCommandPalette={() => setCommandOpen(true)}
         onSignOut={() => void handleSignOut()}
       >
         {dataError && (
@@ -403,18 +492,35 @@ export function App() {
                 accounts={bundle.accounts}
                 accountsWithBalance={computed.accountsWithBalance}
                 categories={bundle.categories}
-                transactions={computed.validTransactions}
+                periodTransactions={computed.periodTransactions}
                 availableBalance={computed.availableBalance}
                 savingBalance={computed.savingBalance}
                 totalNetWorth={computed.totalNetWorth}
+                activePeriodKey={computed.activePeriodKey}
                 activeMonthLabel={computed.activeMonthLabel}
+                isCurrentPeriod={computed.isCurrentPeriod}
                 monthly={computed.monthly}
+                incomeDeltaPercent={computed.incomeDeltaPercent}
+                expenseDeltaPercent={computed.expenseDeltaPercent}
+                periodPacePercent={computed.periodPacePercent}
+                accountPeriodFlows={computed.accountPeriodFlows}
                 trend6m={computed.trend6m}
                 categorySpending={computed.categorySpending}
                 budgetsProgress={computed.budgetsProgress}
-                onNavigateTransactions={() => setActiveTab("transactions")}
+                onShiftPeriod={(delta) =>
+                  setSelectedPeriodKey(
+                    shiftPeriodKey(computed.activePeriodKey, delta)
+                  )
+                }
+                onSelectPeriodKey={(key) => setSelectedPeriodKey(key)}
+                onResetToCurrentPeriod={() => setSelectedPeriodKey(null)}
+                onNavigateTransactions={navigateToTransactions}
                 onEditTransaction={(tx) => {
                   setEditingTx(tx);
+                  setTxModalOpen(true);
+                }}
+                onQuickAdd={() => {
+                  setEditingTx(null);
                   setTxModalOpen(true);
                 }}
               />
@@ -427,6 +533,7 @@ export function App() {
                 categories={bundle.categories}
                 tags={bundle.tags}
                 txTagsMap={bundle.txTagsMap}
+                initialFilter={txInitialFilter}
                 onAddTransaction={() => {
                   setEditingTx(null);
                   setTxModalOpen(true);
@@ -465,6 +572,32 @@ export function App() {
           onSaved={loadData}
         />
       )}
+
+      <CommandPalette
+        open={commandOpen}
+        onOpenChange={setCommandOpen}
+        accounts={bundle?.accounts ?? []}
+        categories={bundle?.categories ?? []}
+        transactions={computed?.validTransactions ?? []}
+        onNavigate={setActiveTab}
+        onFilterTransactions={navigateToTransactions}
+        onEditTransaction={(tx) => {
+          setEditingTx(tx);
+          setTxModalOpen(true);
+        }}
+        onQuickAdd={() => {
+          setEditingTx(null);
+          setTxModalOpen(true);
+        }}
+        onRefresh={() => void loadData()}
+        onToggleHideBalance={() =>
+          updateSettings({ hideBalance: !settings.hideBalance })
+        }
+        onCycleTheme={cycleTheme}
+        onToggleLanguage={() =>
+          updateSettings({ language: settings.language === "vi" ? "en" : "vi" })
+        }
+      />
 
       <Toaster />
     </>

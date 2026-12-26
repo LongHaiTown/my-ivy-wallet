@@ -23,11 +23,16 @@ import {
   Lock,
   Mail,
   Languages,
+  Check,
 } from "lucide-react";
 import { toast } from "sonner";
 import {
+  DARK_THEMES,
+  LIGHT_THEMES,
   SUPPORTED_CURRENCIES,
   useSettings,
+  type DarkThemeId,
+  type LightThemeId,
   type ThemeMode,
 } from "@/lib/settings";
 import {
@@ -168,7 +173,7 @@ export function SettingsView({
   onRefresh,
   onSignOut,
 }: Props) {
-  const { settings, updateSettings, resetSettings } = useSettings();
+  const { settings, resolvedDark, updateSettings, resetSettings } = useSettings();
   const { lang, locale, setLanguage, t } = useI18n();
 
   const [tableCounts, setTableCounts] = useState<CloudTableCounts | null>(null);
@@ -958,6 +963,167 @@ export function SettingsView({
                 </div>
               </div>
 
+              {/* Theme Presets Gallery (Light & Dark) */}
+              <div className="space-y-4 pt-1">
+                <div className="space-y-2">
+                  <Label className="inline-flex items-center gap-1.5">
+                    <Sun className="size-3.5 text-warning" />
+                    {t("settings.lightThemesLabel")}
+                  </Label>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {LIGHT_THEMES.map((id: LightThemeId) => {
+                      const selected = settings.lightTheme === id;
+                      const isActiveNow = selected && !resolvedDark;
+                      return (
+                        <button
+                          key={id}
+                          type="button"
+                          onClick={() =>
+                            updateSettings(
+                              resolvedDark
+                                ? { lightTheme: id, theme: "light" }
+                                : { lightTheme: id }
+                            )
+                          }
+                          className={cn(
+                            "group flex flex-col gap-2.5 rounded-2xl border p-2.5 text-left transition-all cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                            isActiveNow
+                              ? "border-primary bg-primary/5 shadow-xs"
+                              : selected
+                                ? "border-primary/50 bg-card hover:border-primary"
+                                : "border-border bg-card hover:border-foreground/25"
+                          )}
+                        >
+                          <div
+                            data-preview-theme={`light:${id}`}
+                            className="flex h-16 w-full overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--background)]"
+                          >
+                            <div className="w-6 shrink-0 border-r border-[var(--border)] bg-[var(--sidebar)] flex flex-col items-center gap-1.5 py-2">
+                              <span className="size-2.5 rounded-md bg-[var(--primary)]" />
+                              <span className="size-2 rounded-sm bg-[var(--muted-foreground)]/40" />
+                              <span className="size-2 rounded-sm bg-[var(--muted-foreground)]/40" />
+                            </div>
+                            <div className="flex flex-1 flex-col justify-between gap-1.5 p-2">
+                              <div
+                                className="h-5 w-full rounded-md"
+                                style={{
+                                  backgroundImage:
+                                    "linear-gradient(135deg, var(--hero-from), var(--hero-to))",
+                                }}
+                              />
+                              <div className="grid grid-cols-2 gap-1.5">
+                                <div className="h-4 rounded-md border border-[var(--border)] bg-[var(--card)] px-1.5 flex items-center">
+                                  <span className="h-1.5 w-6 rounded-full bg-[var(--income)]" />
+                                </div>
+                                <div className="h-4 rounded-md border border-[var(--border)] bg-[var(--card)] px-1.5 flex items-center">
+                                  <span className="h-1.5 w-5 rounded-full bg-[var(--expense)]" />
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+
+                          <div className="flex items-start justify-between gap-2 px-0.5">
+                            <div className="min-w-0">
+                              <div className="text-xs font-bold text-foreground truncate">
+                                {t(`settings.lightTheme.${id}` as TranslationKey)}
+                              </div>
+                              <div className="text-[11px] text-muted-foreground line-clamp-1">
+                                {t(`settings.lightThemeDesc.${id}` as TranslationKey)}
+                              </div>
+                            </div>
+                            {selected && (
+                              <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-bold text-primary">
+                                <Check className="size-3" />
+                                {t("settings.themeActiveBadge")}
+                              </span>
+                            )}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <Label className="inline-flex items-center gap-1.5">
+                    <Moon className="size-3.5 text-primary" />
+                    {t("settings.darkThemesLabel")}
+                  </Label>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {DARK_THEMES.map((id: DarkThemeId) => {
+                      const selected = settings.darkTheme === id;
+                      const isActiveNow = selected && resolvedDark;
+                      return (
+                        <button
+                          key={id}
+                          type="button"
+                          onClick={() =>
+                            updateSettings(
+                              !resolvedDark
+                                ? { darkTheme: id, theme: "dark" }
+                                : { darkTheme: id }
+                            )
+                          }
+                          className={cn(
+                            "group flex flex-col gap-2.5 rounded-2xl border p-2.5 text-left transition-all cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                            isActiveNow
+                              ? "border-primary bg-primary/5 shadow-xs"
+                              : selected
+                                ? "border-primary/50 bg-card hover:border-primary"
+                                : "border-border bg-card hover:border-foreground/25"
+                          )}
+                        >
+                          <div
+                            data-preview-theme={`dark:${id}`}
+                            className="flex h-16 w-full overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--background)]"
+                          >
+                            <div className="w-6 shrink-0 border-r border-[var(--border)] bg-[var(--sidebar)] flex flex-col items-center gap-1.5 py-2">
+                              <span className="size-2.5 rounded-md bg-[var(--primary)]" />
+                              <span className="size-2 rounded-sm bg-[var(--muted-foreground)]/40" />
+                              <span className="size-2 rounded-sm bg-[var(--muted-foreground)]/40" />
+                            </div>
+                            <div className="flex flex-1 flex-col justify-between gap-1.5 p-2">
+                              <div
+                                className="h-5 w-full rounded-md"
+                                style={{
+                                  backgroundImage:
+                                    "linear-gradient(135deg, var(--hero-from), var(--hero-to))",
+                                }}
+                              />
+                              <div className="grid grid-cols-2 gap-1.5">
+                                <div className="h-4 rounded-md border border-[var(--border)] bg-[var(--card)] px-1.5 flex items-center">
+                                  <span className="h-1.5 w-6 rounded-full bg-[var(--income)]" />
+                                </div>
+                                <div className="h-4 rounded-md border border-[var(--border)] bg-[var(--card)] px-1.5 flex items-center">
+                                  <span className="h-1.5 w-5 rounded-full bg-[var(--expense)]" />
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+
+                          <div className="flex items-start justify-between gap-2 px-0.5">
+                            <div className="min-w-0">
+                              <div className="text-xs font-bold text-foreground truncate">
+                                {t(`settings.darkTheme.${id}` as TranslationKey)}
+                              </div>
+                              <div className="text-[11px] text-muted-foreground line-clamp-1">
+                                {t(`settings.darkThemeDesc.${id}` as TranslationKey)}
+                              </div>
+                            </div>
+                            {selected && (
+                              <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-bold text-primary">
+                                <Check className="size-3" />
+                                {t("settings.themeActiveBadge")}
+                              </span>
+                            )}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+
               <div className="space-y-2.5">
                 <SettingToggleRow
                   checked={settings.hideBalance}
@@ -1046,6 +1212,7 @@ export function SettingsView({
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 text-xs">
                   {[
+                    { key: "Ctrl + K", desc: t("settings.shortcutCommandPalette") },
                     { key: "N", desc: t("settings.shortcutNewTx") },
                     { key: "Ctrl + H", desc: t("settings.shortcutHideBalance") },
                     { key: "Ctrl + R", desc: t("settings.shortcutSync") },
