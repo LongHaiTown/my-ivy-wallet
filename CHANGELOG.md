@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [desktop-v0.3.0] - 2026-12-26
+
+### Added
+- **Ivy Visual Identity & Desktop-First UX (`#11`, PR `#18`):** Asymmetric 7/5 Bento Hero Balance Banner with interactive period switcher (`← Period →`), 6-month Net Trend sparkline, MoM delta badges, dual-segment Income/Expense ratio bar, 8/4 Copilot-style split-pane (interactive Bar/Net Area chart, two-tone Ivy Accounts rail, Budgets Watchlist with period pace marker, clickable Category Donut), Right Slide-Over Drawer (`Sheet`), `Timeline | Table` toggle with cross-view filter sync, and `Ctrl+K` Command Palette with Vietnamese accent-insensitive search.
+- **Selectable Light & Dark Theme Presets (`#11`, PR `#18`):** 4 Light themes (`Ivy Classic`, `Warm Paper`, `Mint Finance`, `Ocean Crisp`) and 4 Dark themes (`Slate Indigo`, `Soft Graphite`, `Midnight Ocean`, `Ivy Obsidian`) with live miniature preview cards in Settings and full EN/VI localization.
+- **Account Icons, Click-to-Filter Badges & Date Group Headings (`#16`, PR `#17`):** Added `IvyColorBadge` icons for Account columns (including transfer source → destination), direct click-to-filter Category/Account badges, and daily group headers with relative Today/Yesterday badges and daily Income/Expense totals.
+
+### Changed
+- **Visual Icon Pill Pickers (`#14`, PR `#15`):** Replaced plain Account and Category dropdowns in `TransactionModal` with Android-style visual icon pill buttons using `IvyIcon` and ARGB colors.
+- **Responsive Container Queries (`#11`, PR `#18`):** Auto-collapsing sidebar below `1024px` and Tailwind v4 `@container/main` responsive layouts across window resizes and Windows DPI scaling.
+
+### Compatibility
+- **Supabase Schema:** `supabase/schema_v1.sql` (unchanged)
+- **Android Room DB:** `v131` (unchanged)
+
 ## [desktop-v0.2.0] - 2026-12-21
 
 ### Added
