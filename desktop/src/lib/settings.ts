@@ -12,12 +12,38 @@ import { invoke } from "@tauri-apps/api/core";
 import { normalizeLanguage, type AppLanguage } from "@/lib/i18n/types";
 
 export type ThemeMode = "light" | "dark" | "auto";
+export type LightThemeId =
+  | "ivy-classic"
+  | "warm-paper"
+  | "mint-finance"
+  | "ocean-crisp";
+export type DarkThemeId =
+  | "slate-indigo"
+  | "soft-graphite"
+  | "midnight-ocean"
+  | "ivy-obsidian";
+
+export const LIGHT_THEMES: LightThemeId[] = [
+  "ivy-classic",
+  "warm-paper",
+  "mint-finance",
+  "ocean-crisp",
+];
+
+export const DARK_THEMES: DarkThemeId[] = [
+  "slate-indigo",
+  "soft-graphite",
+  "midnight-ocean",
+  "ivy-obsidian",
+];
 
 export interface DesktopSettings {
   displayName: string;
   defaultCurrency: string;
   language: AppLanguage;
   theme: ThemeMode;
+  lightTheme: LightThemeId;
+  darkTheme: DarkThemeId;
   startDayOfMonth: number;
   hideBalance: boolean;
   hideIncome: boolean;
@@ -51,6 +77,8 @@ export const DEFAULT_SETTINGS: DesktopSettings = {
   defaultCurrency: "VND",
   language: "vi",
   theme: "dark",
+  lightTheme: "ivy-classic",
+  darkTheme: "slate-indigo",
   startDayOfMonth: 1,
   hideBalance: false,
   hideIncome: false,
@@ -74,6 +102,20 @@ function normalizeTheme(value: unknown): ThemeMode {
     return value;
   }
   return DEFAULT_SETTINGS.theme;
+}
+
+function normalizeLightTheme(value: unknown): LightThemeId {
+  if (typeof value === "string" && LIGHT_THEMES.includes(value as LightThemeId)) {
+    return value as LightThemeId;
+  }
+  return DEFAULT_SETTINGS.lightTheme;
+}
+
+function normalizeDarkTheme(value: unknown): DarkThemeId {
+  if (typeof value === "string" && DARK_THEMES.includes(value as DarkThemeId)) {
+    return value as DarkThemeId;
+  }
+  return DEFAULT_SETTINGS.darkTheme;
 }
 
 function normalizeCurrency(value: unknown): string {
@@ -115,6 +157,8 @@ export function loadSettings(): DesktopSettings {
       defaultCurrency: normalizeCurrency(parsed.defaultCurrency),
       language: normalizeLanguage(parsed.language),
       theme: normalizeTheme(parsed.theme),
+      lightTheme: normalizeLightTheme(parsed.lightTheme),
+      darkTheme: normalizeDarkTheme(parsed.darkTheme),
       startDayOfMonth: clampStartDay(parsed.startDayOfMonth),
       hideBalance:
         typeof parsed.hideBalance === "boolean"
@@ -196,6 +240,8 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     document.documentElement.classList.toggle("dark", resolvedDark);
+    document.documentElement.dataset.lightTheme = settings.lightTheme;
+    document.documentElement.dataset.darkTheme = settings.darkTheme;
     document.documentElement.lang = settings.language;
     saveSettings(settings);
   }, [settings, resolvedDark]);
@@ -224,6 +270,14 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
           : prev.language,
       theme:
         patch.theme !== undefined ? normalizeTheme(patch.theme) : prev.theme,
+      lightTheme:
+        patch.lightTheme !== undefined
+          ? normalizeLightTheme(patch.lightTheme)
+          : prev.lightTheme,
+      darkTheme:
+        patch.darkTheme !== undefined
+          ? normalizeDarkTheme(patch.darkTheme)
+          : prev.darkTheme,
       startDayOfMonth:
         patch.startDayOfMonth !== undefined
           ? clampStartDay(patch.startDayOfMonth)

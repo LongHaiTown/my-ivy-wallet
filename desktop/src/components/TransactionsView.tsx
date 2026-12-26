@@ -1,4 +1,4 @@
-import { Fragment, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import {
   Plus,
   Search,
@@ -12,6 +12,8 @@ import {
   ChevronLeft,
   ChevronRight,
   ReceiptText,
+  LayoutList,
+  Table2,
 } from "lucide-react";
 import type {
   AccountRow,
@@ -54,18 +56,37 @@ import {
 import { EmptyState } from "@/components/layout/EmptyState";
 import { cn } from "@/lib/utils";
 
+export interface TransactionsInitialFilter {
+  accountId?: string;
+  categoryId?: string;
+  monthKey?: string;
+  nonce: number;
+}
+
 interface Props {
   transactions: TransactionRow[];
   accounts: AccountRow[];
   categories: CategoryRow[];
   tags: TagRow[];
   txTagsMap: Record<string, string[]>;
+  initialFilter?: TransactionsInitialFilter | null;
   onAddTransaction: () => void;
   onEditTransaction: (tx: TransactionRow) => void;
 }
 
+type TxViewMode = "timeline" | "table";
+const TX_VIEW_MODE_STORAGE_KEY = "ivy-desktop-tx-view-mode";
+
 const PAGE_SIZE = 50;
 const SCHEDULED_GROUP_KEY = "__SCHEDULED__";
+
+function formatTimeOnly(iso: string | null): string {
+  if (!iso) return "";
+  const d = new Date(iso);
+  const hh = String(d.getHours()).padStart(2, "0");
+  const mm = String(d.getMinutes()).padStart(2, "0");
+  return `${hh}:${mm}`;
+}
 
 function toLocalDateKey(date: Date): string {
   const y = date.getFullYear();
@@ -95,6 +116,7 @@ export function TransactionsView({
   categories,
   tags,
   txTagsMap,
+  initialFilter,
   onAddTransaction,
   onEditTransaction,
 }: Props) {
@@ -115,6 +137,33 @@ export function TransactionsView({
   const [categoryFilter, setCategoryFilter] = useState("ALL");
   const [tagFilter, setTagFilter] = useState("ALL");
   const [page, setPage] = useState(1);
+  const [viewMode, setViewMode] = useState<TxViewMode>(() => {
+    try {
+      const saved = window.localStorage.getItem(TX_VIEW_MODE_STORAGE_KEY);
+      return saved === "table" ? "table" : "timeline";
+    } catch {
+      return "timeline";
+    }
+  });
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(TX_VIEW_MODE_STORAGE_KEY, viewMode);
+    } catch {
+      // Ignore storage write errors in restricted environments.
+    }
+  }, [viewMode]);
+
+  useEffect(() => {
+    if (!initialFilter) return;
+    setSearch("");
+    setTypeFilter("ALL");
+    setTagFilter("ALL");
+    setAccountFilter(initialFilter.accountId ?? "ALL");
+    setCategoryFilter(initialFilter.categoryId ?? "ALL");
+    setMonthFilter(initialFilter.monthKey ?? "ALL");
+    setPage(1);
+  }, [initialFilter?.nonce]);
 
   const accountMap = useMemo(
     () => new Map(accounts.map((a) => [a.id, a])),
@@ -322,7 +371,7 @@ export function TransactionsView({
   return (
     <div className="space-y-5 animate-in fade-in-0 duration-200">
       {/* Top Action Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="flex flex-col @xl/main:flex-row @xl/main:items-center justify-between gap-3">
         <div>
           <h2 className="text-lg font-bold tracking-tight text-foreground">
             {t("tx.header")}
@@ -336,22 +385,53 @@ export function TransactionsView({
           </p>
         </div>
 
-        <Button
-          type="button"
-          variant="income"
-          onClick={onAddTransaction}
-          className="shrink-0"
-        >
-          <Plus className="size-4" />
-          {t("tx.addButton")}
-        </Button>
+        <div className="flex items-center gap-2.5 shrink-0">
+          <div className="inline-flex items-center rounded-xl border border-border bg-secondary/70 p-0.5">
+            <button
+              type="button"
+              onClick={() => setViewMode("timeline")}
+              className={cn(
+                "inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer",
+                viewMode === "timeline"
+                  ? "bg-card text-foreground shadow-2xs"
+                  : "text-muted-foreground hover:text-foreground"
+              )}
+            >
+              <LayoutList className="size-3.5" />
+              <span>{t("tx.viewTimeline")}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode("table")}
+              className={cn(
+                "inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer",
+                viewMode === "table"
+                  ? "bg-card text-foreground shadow-2xs"
+                  : "text-muted-foreground hover:text-foreground"
+              )}
+            >
+              <Table2 className="size-3.5" />
+              <span>{t("tx.viewTable")}</span>
+            </button>
+          </div>
+
+          <Button
+            type="button"
+            variant="income"
+            onClick={onAddTransaction}
+            className="shrink-0"
+          >
+            <Plus className="size-4" />
+            {t("tx.addButton")}
+          </Button>
+        </div>
       </div>
 
       {/* Filters Panel */}
       <Card>
         <CardContent className="p-4 space-y-3">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
-            <div className="relative lg:col-span-2">
+          <div className="grid grid-cols-1 @md/main:grid-cols-2 @4xl/main:grid-cols-6 gap-3">
+            <div className="relative @md/main:col-span-2">
               <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
               <Input
                 type="text"
@@ -551,8 +631,8 @@ export function TransactionsView({
         </CardContent>
       </Card>
 
-      {/* Transactions Table */}
-      <Card className="overflow-hidden">
+      {/* Transactions Stream / Table */}
+      <Card className="ivy-card-elevated overflow-hidden">
         {pageItems.length === 0 ? (
           <div className="p-6">
             <EmptyState
@@ -591,6 +671,258 @@ export function TransactionsView({
                 )
               }
             />
+          </div>
+        ) : viewMode === "timeline" ? (
+          <div className="p-4 sm:p-5 space-y-6 bg-background/40">
+            {groupedPageItems.map((group) => {
+              const relativeBadge =
+                group.key === todayKey
+                  ? t("tx.today")
+                  : group.key === yesterdayKey
+                    ? t("tx.yesterday")
+                    : null;
+
+              return (
+                <div key={group.key} className="space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+                    <div className="flex items-center gap-2">
+                      <Calendar className="size-3.5 text-muted-foreground shrink-0" />
+                      <span className="text-xs font-bold text-foreground">
+                        {group.date
+                          ? formatDateGroupLabel(group.date, lang)
+                          : t("common.scheduled")}
+                      </span>
+                      {relativeBadge && (
+                        <Badge
+                          variant="secondary"
+                          className="rounded-full px-2 py-0 text-[10px] font-semibold"
+                        >
+                          {relativeBadge}
+                        </Badge>
+                      )}
+                      <span className="text-[11px] text-muted-foreground">
+                        (
+                        {t("common.transactionsCount", {
+                          count: group.items.length,
+                        })}
+                        )
+                      </span>
+                    </div>
+
+                    {(group.income > 0 || group.expense > 0) && (
+                      <div className="flex items-center gap-3 text-xs font-mono tabular-nums">
+                        {hideBalance ? (
+                          <span className="text-muted-foreground">
+                            {HIDDEN_AMOUNT_MASK}
+                          </span>
+                        ) : (
+                          <>
+                            {group.income > 0 && !hideIncome && (
+                              <span className="text-income font-semibold">
+                                +
+                                {formatDisplayAmount(
+                                  group.income,
+                                  defaultCurrency,
+                                  false,
+                                  lang
+                                )}
+                              </span>
+                            )}
+                            {group.expense > 0 && (
+                              <span className="text-expense font-semibold">
+                                -
+                                {formatDisplayAmount(
+                                  group.expense,
+                                  defaultCurrency,
+                                  false,
+                                  lang
+                                )}
+                              </span>
+                            )}
+                          </>
+                        )}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="space-y-2">
+                    {group.items.map((tx) => {
+                      const acc = accountMap.get(tx.account_id);
+                      const toAcc = tx.to_account_id
+                        ? accountMap.get(tx.to_account_id)
+                        : undefined;
+                      const cat = tx.category_id
+                        ? categoryMap.get(tx.category_id)
+                        : undefined;
+                      const txTags = (txTagsMap[tx.id] ?? [])
+                        .map((tid) => tagMap.get(tid))
+                        .filter((tagItem): tagItem is TagRow =>
+                          Boolean(tagItem)
+                        );
+                      const amt = Number(tx.amount) || 0;
+
+                      return (
+                        <div
+                          key={tx.id}
+                          role="button"
+                          tabIndex={0}
+                          onClick={() => onEditTransaction(tx)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter" || e.key === " ") {
+                              e.preventDefault();
+                              onEditTransaction(tx);
+                            }
+                          }}
+                          className="group flex flex-col @sm/main:flex-row @sm/main:items-center justify-between gap-3 @sm/main:gap-4 rounded-2xl border border-border bg-card px-3.5 @sm/main:px-4 py-3 transition-all hover:border-primary/40 hover:shadow-xs cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        >
+                          <div className="flex items-center gap-3.5 min-w-0 flex-1">
+                            {cat && tx.type !== "TRANSFER" ? (
+                              <IvyColorBadge
+                                colorHex={argbIntToHex(cat.color)}
+                                icon={cat.icon}
+                                size="md"
+                                fallback="category"
+                              />
+                            ) : (
+                              <span
+                                className={cn(
+                                  "inline-flex size-10 shrink-0 items-center justify-center rounded-2xl",
+                                  tx.type === "INCOME"
+                                    ? "bg-income/15 text-income"
+                                    : tx.type === "EXPENSE"
+                                      ? "bg-expense/15 text-expense"
+                                      : "bg-transfer/15 text-transfer"
+                                )}
+                              >
+                                {tx.type === "INCOME" && (
+                                  <ArrowDownRight className="size-4" />
+                                )}
+                                {tx.type === "EXPENSE" && (
+                                  <ArrowUpRight className="size-4" />
+                                )}
+                                {tx.type === "TRANSFER" && (
+                                  <ArrowLeftRight className="size-4" />
+                                )}
+                              </span>
+                            )}
+
+                            <div className="min-w-0 flex-1 space-y-1">
+                              <div className="flex flex-wrap items-baseline gap-2">
+                                <span className="font-semibold text-sm text-foreground truncate">
+                                  {tx.title || cat?.name || tx.type}
+                                </span>
+                                {tx.date_time && (
+                                  <span className="font-mono text-[11px] text-muted-foreground shrink-0">
+                                    {formatTimeOnly(tx.date_time)}
+                                  </span>
+                                )}
+                              </div>
+
+                              {tx.description && (
+                                <p className="text-xs text-muted-foreground line-clamp-1">
+                                  {tx.description}
+                                </p>
+                              )}
+
+                              <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                                {tx.type === "TRANSFER" ? (
+                                  <div className="inline-flex items-center gap-1">
+                                    {renderAccountBadge(acc)}
+                                    <ArrowRight className="size-3 text-muted-foreground shrink-0" />
+                                    {renderAccountBadge(toAcc)}
+                                  </div>
+                                ) : (
+                                  renderAccountBadge(acc)
+                                )}
+
+                                {cat && (
+                                  <button
+                                    type="button"
+                                    title={t("tx.filterByCategory", {
+                                      name: cat.name,
+                                    })}
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      handleFilterByCategory(cat.id);
+                                    }}
+                                    className={cn(
+                                      "inline-flex items-center gap-1.5 rounded-full border pl-1 pr-2.5 py-0.5 text-[11px] font-medium whitespace-nowrap transition-colors cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                                      categoryFilter === cat.id
+                                        ? "border-primary bg-primary/15 text-primary"
+                                        : "border-border bg-secondary/70 text-foreground hover:border-primary/50 hover:bg-primary/10"
+                                    )}
+                                  >
+                                    <IvyColorBadge
+                                      colorHex={argbIntToHex(cat.color)}
+                                      icon={cat.icon}
+                                      size="sm"
+                                      fallback="category"
+                                    />
+                                    <span>{cat.name}</span>
+                                  </button>
+                                )}
+
+                                {txTags.map((tagItem) => (
+                                  <Badge
+                                    key={tagItem.id}
+                                    variant="default"
+                                    className="rounded-md px-1.5 py-0 text-[10px]"
+                                  >
+                                    #{tagItem.name}
+                                  </Badge>
+                                ))}
+                              </div>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center justify-end gap-2.5 shrink-0 w-full @sm/main:w-auto border-t border-border/60 pt-2 @sm/main:border-t-0 @sm/main:pt-0">
+                            <span
+                              className={cn(
+                                "font-mono text-base font-bold tabular-nums whitespace-nowrap",
+                                tx.type === "INCOME"
+                                  ? "text-income"
+                                  : tx.type === "EXPENSE"
+                                    ? "text-expense"
+                                    : "text-transfer"
+                              )}
+                            >
+                              {hideBalance
+                                ? HIDDEN_AMOUNT_MASK
+                                : `${
+                                    tx.type === "INCOME"
+                                      ? "+"
+                                      : tx.type === "EXPENSE"
+                                        ? "-"
+                                        : ""
+                                  }${formatDisplayAmount(
+                                    amt,
+                                    acc?.currency || defaultCurrency,
+                                    false,
+                                    lang
+                                  )}`}
+                            </span>
+
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon-sm"
+                              aria-label={t("common.edit")}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onEditTransaction(tx);
+                              }}
+                              className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity text-muted-foreground hover:text-foreground"
+                            >
+                              <Pencil className="size-3.5" />
+                            </Button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })}
           </div>
         ) : (
           <Table>

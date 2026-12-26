@@ -7,7 +7,8 @@
    Ivy Wallet Design System (Synced from Android shared/ui IvyColors.kt
    & IvyMaterial3Theme.kt) + shadcn/ui Semantic Design Tokens
    ========================================================================== */
-:root {
+:root,
+[data-preview-theme="light:ivy-classic"] {
   /* Core Ivy brand palette (from Android IvyColors.kt) */
   --ivy-white: #FAFAFC;
   --ivy-extra-light-gray: #EBEBF0;
@@ -35,7 +36,7 @@
 
   /* shadcn/ui semantic tokens (Light theme) */
   --radius: 0.75rem;
-  --background: #FAFAFC;
+  --background: #F4F4F9;
   --foreground: #09090A;
   --card: #FFFFFF;
   --card-foreground: #09090A;
@@ -45,15 +46,23 @@
   --primary-foreground: #FAFAFC;
   --secondary: #EBEBF0;
   --secondary-foreground: #09090A;
-  --muted: #F1F1F6;
+  --muted: #EFEFF5;
   --muted-foreground: #74747A;
   --accent: #EBEBF0;
   --accent-foreground: #09090A;
   --destructive: #F53D3D;
   --destructive-foreground: #FAFAFC;
-  --border: #DCDCE4;
-  --input: #DCDCE4;
+  --border: #E0E0EA;
+  --input: #E0E0EA;
   --ring: #5C3DF5;
+
+  /* Ivy Hero & elevated fintech surface tokens (Light) */
+  --hero-from: #5C3DF5;
+  --hero-via: #4B30D6;
+  --hero-to: #311F8C;
+  --hero-glow: rgba(184, 171, 245, 0.34);
+  --hero-shadow: 0 18px 40px -16px rgba(92, 61, 245, 0.42);
+  --card-shadow: 0 1px 2px rgba(9, 9, 10, 0.04), 0 6px 20px -12px rgba(9, 9, 10, 0.08);
 
   /* Financial semantic tokens */
   --income: #12B880;
@@ -73,7 +82,7 @@
   --sidebar-primary-foreground: #FAFAFC;
   --sidebar-accent: #F1F1F6;
   --sidebar-accent-foreground: #09090A;
-  --sidebar-border: #DCDCE4;
+  --sidebar-border: #E0E0EA;
   --sidebar-ring: #5C3DF5;
 
   /* Legacy semantic aliases (kept for progressive migration) */
@@ -91,62 +100,338 @@
   --tooltip-border: #CBCBD6;
 }
 
-.dark {
-  /* shadcn/ui semantic tokens (Dark theme) */
-  --background: #09090A;
-  --foreground: #FAFAFC;
-  --card: #141417;
-  --card-foreground: #FAFAFC;
-  --popover: #1C1C1F;
-  --popover-foreground: #FAFAFC;
-  --primary: #6D51F7;
-  --primary-foreground: #FAFAFC;
-  --secondary: #1C1C1F;
-  --secondary-foreground: #FAFAFC;
-  --muted: #1C1C1F;
-  --muted-foreground: #8E8E98;
-  --accent: #222228;
-  --accent-foreground: #FAFAFC;
-  --destructive: #F53D3D;
+.dark,
+[data-preview-theme="dark:slate-indigo"] {
+  /* shadcn/ui semantic tokens (Dark theme — soft charcoal-slate) */
+  --background: #14161D;
+  --foreground: #E8EAF2;
+  --card: #1D202B;
+  --card-foreground: #E8EAF2;
+  --popover: #242836;
+  --popover-foreground: #E8EAF2;
+  --primary: #7B63F9;
+  --primary-foreground: #F5F6FB;
+  --secondary: #262A38;
+  --secondary-foreground: #E8EAF2;
+  --muted: #242836;
+  --muted-foreground: #9AA0B4;
+  --accent: #2C3142;
+  --accent-foreground: #E8EAF2;
+  --destructive: #F05454;
   --destructive-foreground: #FAFAFC;
-  --border: #26262B;
-  --input: #26262B;
+  --border: #2E3345;
+  --input: #2E3345;
   --ring: #9987F5;
 
+  /* Ivy Hero & elevated fintech surface tokens (Dark) */
+  --hero-from: #5C42EA;
+  --hero-via: #4630BD;
+  --hero-to: #2E1F82;
+  --hero-glow: rgba(169, 155, 248, 0.24);
+  --hero-shadow: 0 18px 40px -18px rgba(92, 66, 234, 0.42);
+  --card-shadow: 0 1px 2px rgba(0, 0, 0, 0.22), 0 8px 22px -14px rgba(0, 0, 0, 0.45);
+
   /* Financial semantic tokens */
-  --income: #12B880;
+  --income: #22C993;
   --income-foreground: #FFFFFF;
-  --expense: #F56262;
+  --expense: #F66B6B;
   --expense-foreground: #FFFFFF;
-  --transfer: #3193F5;
+  --transfer: #4BA3F7;
   --transfer-foreground: #FFFFFF;
-  --saving: #3193F5;
-  --warning: #F57A3D;
+  --saving: #4BA3F7;
+  --warning: #F58D56;
   --warning-foreground: #FFFFFF;
 
   /* Sidebar tokens (Dark) */
-  --sidebar: #111114;
-  --sidebar-foreground: #D4D4DC;
-  --sidebar-primary: #6D51F7;
-  --sidebar-primary-foreground: #FAFAFC;
-  --sidebar-accent: #1C1C1F;
-  --sidebar-accent-foreground: #FAFAFC;
-  --sidebar-border: #26262B;
+  --sidebar: #181B24;
+  --sidebar-foreground: #CFD4E2;
+  --sidebar-primary: #7B63F9;
+  --sidebar-primary-foreground: #F5F6FB;
+  --sidebar-accent: #252938;
+  --sidebar-accent-foreground: #E8EAF2;
+  --sidebar-border: #2A2F40;
   --sidebar-ring: #9987F5;
 
   /* Legacy semantic aliases */
   --bg-app: var(--background);
   --bg-surface: var(--card);
   --bg-surface-variant: var(--secondary);
-  --bg-input: #0F0F12;
+  --bg-input: #171A23;
   --border-subtle: var(--border);
-  --border-strong: #36363D;
+  --border-strong: #3E455C;
   --text-primary: var(--foreground);
-  --text-secondary: #D4D4DC;
+  --text-secondary: #CFD4E2;
   --text-muted: var(--muted-foreground);
-  --chart-grid: #24242A;
+  --chart-grid: #2C3142;
   --tooltip-bg: var(--popover);
-  --tooltip-border: #303033;
+  --tooltip-border: #383E52;
+}
+
+/* ==========================================================================
+   Light Theme Presets (Single Source of Truth + Settings Preview Scopes)
+   ========================================================================== */
+:root:not(.dark)[data-light-theme="warm-paper"],
+[data-preview-theme="light:warm-paper"] {
+  --background: #F6F3EC;
+  --foreground: #1C1917;
+  --card: #FFFEFA;
+  --card-foreground: #1C1917;
+  --popover: #FFFEFA;
+  --popover-foreground: #1C1917;
+  --primary: #5C3DF5;
+  --primary-foreground: #FAFAFC;
+  --secondary: #EDE8DC;
+  --secondary-foreground: #1C1917;
+  --muted: #F1ECE2;
+  --muted-foreground: #6E675F;
+  --accent: #EAE3D5;
+  --accent-foreground: #1C1917;
+  --border: #E4DDD0;
+  --input: #E4DDD0;
+  --ring: #5C3DF5;
+  --hero-from: #5B3EE8;
+  --hero-via: #4A32C2;
+  --hero-to: #33218C;
+  --hero-glow: rgba(184, 171, 245, 0.32);
+  --hero-shadow: 0 18px 40px -16px rgba(91, 62, 232, 0.38);
+  --card-shadow: 0 1px 2px rgba(28, 25, 23, 0.05), 0 6px 20px -12px rgba(28, 25, 23, 0.09);
+  --sidebar: #FBF8F1;
+  --sidebar-foreground: #3A3530;
+  --sidebar-primary: #5C3DF5;
+  --sidebar-primary-foreground: #FAFAFC;
+  --sidebar-accent: #F1ECE2;
+  --sidebar-accent-foreground: #1C1917;
+  --sidebar-border: #E4DDD0;
+  --sidebar-ring: #5C3DF5;
+  --bg-input: #F6F2EA;
+  --border-strong: #D3CBB8;
+  --text-secondary: #3A3530;
+  --chart-grid: #E6DFD2;
+  --tooltip-border: #D3CBB8;
+}
+
+:root:not(.dark)[data-light-theme="mint-finance"],
+[data-preview-theme="light:mint-finance"] {
+  --background: #F1F7F4;
+  --foreground: #0D1F18;
+  --card: #FFFFFF;
+  --card-foreground: #0D1F18;
+  --popover: #FFFFFF;
+  --popover-foreground: #0D1F18;
+  --primary: #0F9D6E;
+  --primary-foreground: #FAFAFC;
+  --secondary: #E4F0EA;
+  --secondary-foreground: #0D1F18;
+  --muted: #EAF3EE;
+  --muted-foreground: #546B60;
+  --accent: #E2EFE8;
+  --accent-foreground: #0D1F18;
+  --border: #D5E6DD;
+  --input: #D5E6DD;
+  --ring: #0F9D6E;
+  --hero-from: #10A372;
+  --hero-via: #0C825B;
+  --hero-to: #07593E;
+  --hero-glow: rgba(90, 224, 180, 0.35);
+  --hero-shadow: 0 18px 40px -16px rgba(16, 163, 114, 0.38);
+  --card-shadow: 0 1px 2px rgba(13, 31, 24, 0.04), 0 6px 20px -12px rgba(13, 31, 24, 0.08);
+  --sidebar: #F8FCFA;
+  --sidebar-foreground: #1F352C;
+  --sidebar-primary: #0F9D6E;
+  --sidebar-primary-foreground: #FAFAFC;
+  --sidebar-accent: #EAF3EE;
+  --sidebar-accent-foreground: #0D1F18;
+  --sidebar-border: #D5E6DD;
+  --sidebar-ring: #0F9D6E;
+  --bg-input: #F2F8F5;
+  --border-strong: #BCD4C7;
+  --text-secondary: #1F352C;
+  --chart-grid: #D8E8DF;
+  --tooltip-border: #BCD4C7;
+}
+
+:root:not(.dark)[data-light-theme="ocean-crisp"],
+[data-preview-theme="light:ocean-crisp"] {
+  --background: #F1F5FA;
+  --foreground: #0F172A;
+  --card: #FFFFFF;
+  --card-foreground: #0F172A;
+  --popover: #FFFFFF;
+  --popover-foreground: #0F172A;
+  --primary: #2563EB;
+  --primary-foreground: #FAFAFC;
+  --secondary: #E5ECF6;
+  --secondary-foreground: #0F172A;
+  --muted: #EBF0F8;
+  --muted-foreground: #52637A;
+  --accent: #E3EBF6;
+  --accent-foreground: #0F172A;
+  --border: #D6E0EE;
+  --input: #D6E0EE;
+  --ring: #2563EB;
+  --hero-from: #2563EB;
+  --hero-via: #1D4ED8;
+  --hero-to: #1E3A8A;
+  --hero-glow: rgba(147, 197, 253, 0.35);
+  --hero-shadow: 0 18px 40px -16px rgba(37, 99, 235, 0.38);
+  --card-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 6px 20px -12px rgba(15, 23, 42, 0.08);
+  --sidebar: #F8FAFE;
+  --sidebar-foreground: #1E293B;
+  --sidebar-primary: #2563EB;
+  --sidebar-primary-foreground: #FAFAFC;
+  --sidebar-accent: #EBF0F8;
+  --sidebar-accent-foreground: #0F172A;
+  --sidebar-border: #D6E0EE;
+  --sidebar-ring: #2563EB;
+  --bg-input: #F2F6FB;
+  --border-strong: #BFCDE2;
+  --text-secondary: #1E293B;
+  --chart-grid: #DCE5F2;
+  --tooltip-border: #BFCDE2;
+}
+
+/* ==========================================================================
+   Dark Theme Presets (Single Source of Truth + Settings Preview Scopes)
+   ========================================================================== */
+:root.dark[data-dark-theme="soft-graphite"],
+[data-preview-theme="dark:soft-graphite"] {
+  --background: #1D1F24;
+  --foreground: #ECEEF4;
+  --card: #272A32;
+  --card-foreground: #ECEEF4;
+  --popover: #2F333D;
+  --popover-foreground: #ECEEF4;
+  --primary: #826BF9;
+  --primary-foreground: #F5F6FB;
+  --secondary: #313540;
+  --secondary-foreground: #ECEEF4;
+  --muted: #2E323C;
+  --muted-foreground: #A6ACBC;
+  --accent: #363B47;
+  --accent-foreground: #ECEEF4;
+  --destructive: #F05454;
+  --destructive-foreground: #FAFAFC;
+  --border: #3B404E;
+  --input: #3B404E;
+  --ring: #9987F5;
+  --hero-from: #6047EB;
+  --hero-via: #4B35C2;
+  --hero-to: #34248C;
+  --hero-glow: rgba(176, 162, 248, 0.24);
+  --hero-shadow: 0 18px 38px -18px rgba(96, 71, 235, 0.38);
+  --card-shadow: 0 1px 2px rgba(0, 0, 0, 0.18), 0 8px 20px -14px rgba(0, 0, 0, 0.38);
+  --income: #2ACFA0;
+  --expense: #F77878;
+  --transfer: #59ABF7;
+  --saving: #59ABF7;
+  --warning: #F59663;
+  --sidebar: #22252B;
+  --sidebar-foreground: #D5D9E4;
+  --sidebar-primary: #826BF9;
+  --sidebar-primary-foreground: #F5F6FB;
+  --sidebar-accent: #2E323C;
+  --sidebar-accent-foreground: #ECEEF4;
+  --sidebar-border: #353A47;
+  --sidebar-ring: #9987F5;
+  --bg-input: #202329;
+  --border-strong: #4A5061;
+  --text-secondary: #D5D9E4;
+  --chart-grid: #363B47;
+  --tooltip-border: #4A5061;
+}
+
+:root.dark[data-dark-theme="midnight-ocean"],
+[data-preview-theme="dark:midnight-ocean"] {
+  --background: #101826;
+  --foreground: #E8EFFA;
+  --card: #19263B;
+  --card-foreground: #E8EFFA;
+  --popover: #203049;
+  --popover-foreground: #E8EFFA;
+  --primary: #4F8CF7;
+  --primary-foreground: #F5F8FE;
+  --secondary: #1F2E46;
+  --secondary-foreground: #E8EFFA;
+  --muted: #1D2B42;
+  --muted-foreground: #93A6C4;
+  --accent: #253652;
+  --accent-foreground: #E8EFFA;
+  --destructive: #F05454;
+  --destructive-foreground: #FAFAFC;
+  --border: #2B3F5E;
+  --input: #2B3F5E;
+  --ring: #6BA0FA;
+  --hero-from: #2563EB;
+  --hero-via: #1D49B8;
+  --hero-to: #162E75;
+  --hero-glow: rgba(96, 165, 250, 0.28);
+  --hero-shadow: 0 18px 40px -18px rgba(37, 99, 235, 0.45);
+  --card-shadow: 0 1px 2px rgba(4, 10, 22, 0.28), 0 8px 22px -14px rgba(4, 10, 22, 0.52);
+  --income: #22C993;
+  --expense: #F66B6B;
+  --transfer: #59ABF7;
+  --saving: #59ABF7;
+  --warning: #F58D56;
+  --sidebar: #141F30;
+  --sidebar-foreground: #CBD7EB;
+  --sidebar-primary: #4F8CF7;
+  --sidebar-primary-foreground: #F5F8FE;
+  --sidebar-accent: #1F2E46;
+  --sidebar-accent-foreground: #E8EFFA;
+  --sidebar-border: #263854;
+  --sidebar-ring: #6BA0FA;
+  --bg-input: #131D2D;
+  --border-strong: #395278;
+  --text-secondary: #CBD7EB;
+  --chart-grid: #243550;
+  --tooltip-border: #395278;
+}
+
+:root.dark[data-dark-theme="ivy-obsidian"],
+[data-preview-theme="dark:ivy-obsidian"] {
+  --background: #09090C;
+  --foreground: #F4F4FA;
+  --card: #131318;
+  --card-foreground: #F4F4FA;
+  --popover: #1B1B22;
+  --popover-foreground: #F4F4FA;
+  --primary: #7B63F9;
+  --primary-foreground: #FAFAFC;
+  --secondary: #1D1D24;
+  --secondary-foreground: #F4F4FA;
+  --muted: #1B1B22;
+  --muted-foreground: #8F8F9D;
+  --accent: #23232C;
+  --accent-foreground: #F4F4FA;
+  --destructive: #F53D3D;
+  --destructive-foreground: #FAFAFC;
+  --border: #26262F;
+  --input: #26262F;
+  --ring: #9987F5;
+  --hero-from: #5637EB;
+  --hero-via: #3B24AD;
+  --hero-to: #221466;
+  --hero-glow: rgba(153, 135, 245, 0.26);
+  --hero-shadow: 0 20px 44px -18px rgba(109, 81, 247, 0.48);
+  --card-shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 10px 26px -16px rgba(0, 0, 0, 0.6);
+  --income: #12B880;
+  --expense: #F56262;
+  --transfer: #3193F5;
+  --saving: #3193F5;
+  --warning: #F57A3D;
+  --sidebar: #0E0E12;
+  --sidebar-foreground: #D4D4DF;
+  --sidebar-primary: #7B63F9;
+  --sidebar-primary-foreground: #FAFAFC;
+  --sidebar-accent: #1D1D24;
+  --sidebar-accent-foreground: #F4F4FA;
+  --sidebar-border: #24242D;
+  --sidebar-ring: #9987F5;
+  --bg-input: #0D0D11;
+  --border-strong: #373744;
+  --text-secondary: #D4D4DF;
+  --chart-grid: #24242D;
+  --tooltip-border: #373744;
 }
 
 @theme inline {
@@ -215,6 +500,21 @@
     color: var(--foreground);
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
+  }
+}
+
+@layer utilities {
+  .ivy-hero-surface {
+    background-image:
+      radial-gradient(110% 90% at 92% 4%, var(--hero-glow) 0%, transparent 56%),
+      linear-gradient(135deg, var(--hero-from) 0%, var(--hero-via) 54%, var(--hero-to) 100%);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.22),
+      var(--hero-shadow);
+  }
+
+  .ivy-card-elevated {
+    box-shadow: var(--card-shadow);
   }
 }
 
