@@ -44,4 +44,8 @@ data class HomeState(
     val expanded: Boolean,
     val shouldShowAccountSpecificColorInTransactions: Boolean,
     val cloudSync: HomeCloudSyncState = HomeCloudSyncState(),
+    val totalNetWorth: BigDecimal = balance,
+    val savingBalance: BigDecimal = BigDecimal.ZERO,
+    val incomeDeltaPercent: Int? = null,
+    val expenseDeltaPercent: Int? = null,
 )

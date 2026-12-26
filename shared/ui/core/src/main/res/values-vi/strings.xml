@@ -490,4 +490,26 @@
     <string name="select_tags">Chọn thẻ</string>
     <string name="language">Ngôn ngữ</string>
     <string name="budget_exceeded_info">Ngân sách vượt quá %1$s %2$s</string>
+    <string name="ui_style">Kiểu giao diện</string>
+    <string name="ui_style_legacy">Cổ điển</string>
+    <string name="ui_style_modern">Hiện đại</string>
+    <string name="ui_style_modern_desc">Chuyển đổi giữa giao diện Ivy gốc và Modern Bento (Hero gradient, biến động tháng, thanh tỷ lệ Thu/Chi &amp; vạch tiến độ ngân sách).</string>
+    <string name="light_themes_section">BẢNG MÀU CHẾ ĐỘ SÁNG (LIGHT)</string>
+    <string name="dark_themes_section">BẢNG MÀU CHẾ ĐỘ TỐI (DARK)</string>
+    <string name="theme_active">Đang dùng</string>
+    <string name="theme_light_ivy_classic">Ivy Cổ điển</string>
+    <string name="theme_light_warm_paper">Giấy ấm</string>
+    <string name="theme_light_mint_finance">Xanh Mint</string>
+    <string name="theme_light_ocean_crisp">Đại dương sáng</string>
+    <string name="theme_dark_slate_indigo">Slate Indigo</string>
+    <string name="theme_dark_soft_graphite">Graphite nhẹ</string>
+    <string name="theme_dark_midnight_ocean">Midnight Ocean</string>
+    <string name="theme_dark_ivy_obsidian">Ivy Obsidian</string>
+    <string name="available_balance">Số dư khả dụng</string>
+    <string name="total_net_worth">Tổng tài sản</string>
+    <string name="savings_reserves">Tiết kiệm</string>
+    <string name="vs_prev_period">%1$s kỳ trước</string>
+    <string name="net_cashflow">Dòng tiền ròng:</string>
+    <string name="cashflow_ratio">Tỷ lệ Thu / Chi: %1$d%% / %2$d%%</string>
+    <string name="budget_pace_label">Tiến độ: %1$d%%</string>
 </resources>

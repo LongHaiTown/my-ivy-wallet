@@ -149,7 +149,9 @@ class RootActivity : AppCompatActivity(), RootScreen {
                     ivyDesign = appDesign(ivyContext),
                     systemDarkTheme = isSystemInDarkTheme
                 ),
-                isTrueBlack = appDesign(ivyContext).context().theme == Theme.AMOLED_DARK
+                isTrueBlack = appDesign(ivyContext).context().theme == Theme.AMOLED_DARK,
+                lightPreset = ivyContext.lightThemePreset,
+                darkPreset = ivyContext.darkThemePreset,
             ) {
                 dateTimePicker.Content()
             }

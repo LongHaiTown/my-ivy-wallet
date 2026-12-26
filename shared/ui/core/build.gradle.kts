@@ -7,6 +7,6 @@ android {
 }
 
 dependencies {
-    implementation(projects.shared.base)
+    api(projects.shared.base)
     implementation(projects.shared.domain)
 }

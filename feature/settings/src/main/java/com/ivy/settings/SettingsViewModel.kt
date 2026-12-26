@@ -13,8 +13,11 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.viewModelScope
+import com.ivy.base.legacy.DarkThemePreset
+import com.ivy.base.legacy.LightThemePreset
 import com.ivy.base.legacy.SharedPrefs
 import com.ivy.base.legacy.Theme
+import com.ivy.base.legacy.UiStyle
 import com.ivy.base.legacy.refreshWidget
 import com.ivy.data.DataObserver
 import com.ivy.data.DataWriteEvent
@@ -77,6 +80,9 @@ class SettingsViewModel @Inject constructor(
     private val currencyCode = mutableStateOf("")
     private val name = mutableStateOf("")
     private val currentTheme = mutableStateOf<Theme>(Theme.AUTO)
+    private val uiStyle = mutableStateOf(UiStyle.LEGACY)
+    private val lightThemePreset = mutableStateOf(LightThemePreset.IVY_CLASSIC)
+    private val darkThemePreset = mutableStateOf(DarkThemePreset.SLATE_INDIGO)
     private val lockApp = mutableStateOf(false)
     private val showNotifications = mutableStateOf(true)
     private val hideCurrentBalance = mutableStateOf(false)
@@ -98,6 +104,9 @@ class SettingsViewModel @Inject constructor(
             currencyCode = getCurrencyCode(),
             name = getName(),
             currentTheme = getCurrentTheme(),
+            uiStyle = uiStyle.value,
+            lightThemePreset = lightThemePreset.value,
+            darkThemePreset = darkThemePreset.value,
             lockApp = getLockApp(),
             showNotifications = getShowNotifications(),
             hideCurrentBalance = getHideCurrentBalance(),
@@ -114,6 +123,7 @@ class SettingsViewModel @Inject constructor(
         initializeCurrency()
         initializeName()
         initializeCurrentTheme()
+        initializeAppearancePresets()
         initializeLockApp()
         initializeShowNotifications()
         initializeHideCurrentBalance()
@@ -140,6 +150,22 @@ class SettingsViewModel @Inject constructor(
 
     private suspend fun initializeCurrentTheme() {
         currentTheme.value = settingsAct(Unit).theme
+    }
+
+    private fun initializeAppearancePresets() {
+        val loadedStyle = UiStyle.fromKey(sharedPrefs.getString(SharedPrefs.UI_STYLE, null))
+        val loadedLight = LightThemePreset.fromKey(
+            sharedPrefs.getString(SharedPrefs.LIGHT_THEME_PRESET, null)
+        )
+        val loadedDark = DarkThemePreset.fromKey(
+            sharedPrefs.getString(SharedPrefs.DARK_THEME_PRESET, null)
+        )
+        uiStyle.value = loadedStyle
+        lightThemePreset.value = loadedLight
+        darkThemePreset.value = loadedDark
+        ivyContext.switchUiStyle(loadedStyle)
+        ivyContext.switchLightThemePreset(loadedLight)
+        ivyContext.switchDarkThemePreset(loadedDark)
     }
 
     private fun initializeLockApp() {
@@ -232,6 +258,9 @@ class SettingsViewModel @Inject constructor(
             is SettingsEvent.ExportToCsv -> exportToCSV(event.rootScreen)
             is SettingsEvent.BackupData -> exportToZip(event.rootScreen)
             SettingsEvent.SwitchTheme -> switchTheme()
+            is SettingsEvent.SetUiStyle -> setUiStyle(event.uiStyle)
+            is SettingsEvent.SetLightThemePreset -> setLightThemePreset(event.preset)
+            is SettingsEvent.SetDarkThemePreset -> setDarkThemePreset(event.preset)
             is SettingsEvent.SetLockApp -> setLockApp(event.lockApp)
             is SettingsEvent.SetShowNotifications -> setShowNotifications(event.showNotifications)
             is SettingsEvent.SetHideCurrentBalance -> setHideCurrentBalance(
@@ -336,6 +365,40 @@ class SettingsViewModel @Inject constructor(
                 updateSettingsAct(this)
                 ivyContext.switchTheme(this.theme)
                 currentTheme.value = this.theme
+            }
+        }
+    }
+
+    private fun setUiStyle(style: UiStyle) {
+        uiStyle.value = style
+        ivyContext.switchUiStyle(style)
+        sharedPrefs.putString(SharedPrefs.UI_STYLE, style.key)
+    }
+
+    private fun setLightThemePreset(preset: LightThemePreset) {
+        lightThemePreset.value = preset
+        ivyContext.switchLightThemePreset(preset)
+        sharedPrefs.putString(SharedPrefs.LIGHT_THEME_PRESET, preset.key)
+        if (currentTheme.value == Theme.DARK || currentTheme.value == Theme.AMOLED_DARK) {
+            viewModelScope.launch {
+                val updated = settingsAct.getSettings().copy(theme = Theme.LIGHT)
+                updateSettingsAct(updated)
+                ivyContext.switchTheme(Theme.LIGHT)
+                currentTheme.value = Theme.LIGHT
+            }
+        }
+    }
+
+    private fun setDarkThemePreset(preset: DarkThemePreset) {
+        darkThemePreset.value = preset
+        ivyContext.switchDarkThemePreset(preset)
+        sharedPrefs.putString(SharedPrefs.DARK_THEME_PRESET, preset.key)
+        if (currentTheme.value == Theme.LIGHT) {
+            viewModelScope.launch {
+                val updated = settingsAct.getSettings().copy(theme = Theme.DARK)
+                updateSettingsAct(updated)
+                ivyContext.switchTheme(Theme.DARK)
+                currentTheme.value = Theme.DARK
             }
         }
     }

@@ -11,6 +11,8 @@ import androidx.compose.ui.unit.sp
 import com.ivy.base.legacy.Theme
 import com.ivy.design.api.IvyDesign
 import com.ivy.design.l0_system.*
+import com.ivy.design.system.colors.darkPresetPalette
+import com.ivy.design.system.colors.lightPresetPalette
 import com.ivy.ui.R
 
 @Deprecated("Old design system. Use `:ivy-design` and Material3")
@@ -115,50 +117,108 @@ abstract class IvyWalletDesign : IvyDesign {
     @Deprecated("Old design system. Use `:ivy-design` and Material3")
     override fun colors(theme: Theme, isDarkModeEnabled: Boolean): IvyColors {
         return when (theme) {
-            Theme.LIGHT -> object : IvyColors {
-                override val pure = White
-                override val pureInverse = Black
-                override val gray = Gray
-                override val medium = MediumWhite
-                override val mediumInverse = MediumBlack
+            Theme.LIGHT -> {
+                val preset = context().lightThemePreset
+                if (preset != null) {
+                    val palette = lightPresetPalette(preset)
+                    object : IvyColors {
+                        override val pure = palette.background
+                        override val pureInverse = palette.onBackground
+                        override val gray = palette.onSurfaceVariant
+                        override val medium = palette.surfaceVariant
+                        override val mediumInverse = palette.border
 
-                override val primary = Purple
-                override val primary1 = IvyDark
+                        override val primary = palette.primary
+                        override val primary1 = palette.heroTo
 
-                override val green = Green
-                override val green1 = GreenLight
+                        override val green = palette.income
+                        override val green1 = GreenLight
 
-                override val orange = Orange
-                override val orange1 = OrangeLight
+                        override val orange = palette.warning
+                        override val orange1 = OrangeLight
 
-                override val red = Red
-                override val red1 = RedLight
-                override val red1Inverse = RedDark
+                        override val red = palette.expense
+                        override val red1 = RedLight
+                        override val red1Inverse = RedDark
 
-                override val isLight = true
+                        override val isLight = true
+                    }
+                } else {
+                    object : IvyColors {
+                        override val pure = White
+                        override val pureInverse = Black
+                        override val gray = Gray
+                        override val medium = MediumWhite
+                        override val mediumInverse = MediumBlack
+
+                        override val primary = Purple
+                        override val primary1 = IvyDark
+
+                        override val green = Green
+                        override val green1 = GreenLight
+
+                        override val orange = Orange
+                        override val orange1 = OrangeLight
+
+                        override val red = Red
+                        override val red1 = RedLight
+                        override val red1Inverse = RedDark
+
+                        override val isLight = true
+                    }
+                }
             }
 
-            Theme.DARK -> object : IvyColors {
-                override val pure = Black
-                override val pureInverse = White
-                override val gray = Gray
-                override val medium = MediumBlack
-                override val mediumInverse = MediumWhite
+            Theme.DARK -> {
+                val preset = context().darkThemePreset
+                if (preset != null) {
+                    val palette = darkPresetPalette(preset)
+                    object : IvyColors {
+                        override val pure = palette.background
+                        override val pureInverse = palette.onBackground
+                        override val gray = palette.onSurfaceVariant
+                        override val medium = palette.surface
+                        override val mediumInverse = palette.surfaceVariant
 
-                override val primary = Purple
-                override val primary1 = IvyLight
+                        override val primary = palette.primary
+                        override val primary1 = palette.primaryContainer
 
-                override val green = Green
-                override val green1 = GreenDark
+                        override val green = palette.income
+                        override val green1 = GreenDark
 
-                override val orange = Orange
-                override val orange1 = OrangeDark
+                        override val orange = palette.warning
+                        override val orange1 = OrangeDark
 
-                override val red = Red
-                override val red1 = RedDark
-                override val red1Inverse = RedLight
+                        override val red = palette.expense
+                        override val red1 = RedDark
+                        override val red1Inverse = RedLight
 
-                override val isLight = false
+                        override val isLight = false
+                    }
+                } else {
+                    object : IvyColors {
+                        override val pure = Black
+                        override val pureInverse = White
+                        override val gray = Gray
+                        override val medium = MediumBlack
+                        override val mediumInverse = MediumWhite
+
+                        override val primary = Purple
+                        override val primary1 = IvyLight
+
+                        override val green = Green
+                        override val green1 = GreenDark
+
+                        override val orange = Orange
+                        override val orange1 = OrangeDark
+
+                        override val red = Red
+                        override val red1 = RedDark
+                        override val red1Inverse = RedLight
+
+                        override val isLight = false
+                    }
+                }
             }
 
             Theme.AMOLED_DARK -> object : IvyColors {

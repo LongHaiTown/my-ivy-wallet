@@ -4,19 +4,71 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import com.ivy.base.legacy.DarkThemePreset
+import com.ivy.base.legacy.LightThemePreset
 import com.ivy.design.system.colors.IvyColors
+import com.ivy.design.system.colors.ThemePaletteSpec
+import com.ivy.design.system.colors.darkPresetPalette
+import com.ivy.design.system.colors.lightPresetPalette
 
 @Composable
 fun IvyMaterial3Theme(
     isTrueBlack: Boolean,
     dark: Boolean = isSystemInDarkTheme(),
+    lightPreset: LightThemePreset? = null,
+    darkPreset: DarkThemePreset? = null,
     content: @Composable () -> Unit
 ) {
+    val colorScheme = when {
+        dark && !isTrueBlack && darkPreset != null ->
+            paletteToColorScheme(darkPresetPalette(darkPreset))
+
+        !dark && lightPreset != null ->
+            paletteToColorScheme(lightPresetPalette(lightPreset))
+
+        dark -> ivyDarkColorScheme(isTrueBlack)
+        else -> ivyLightColorScheme()
+    }
     MaterialTheme(
-        colorScheme = if (dark) ivyDarkColorScheme(isTrueBlack) else ivyLightColorScheme(),
+        colorScheme = colorScheme,
         content = content,
     )
 }
+
+private fun paletteToColorScheme(palette: ThemePaletteSpec): ColorScheme = ColorScheme(
+    primary = palette.primary,
+    onPrimary = palette.onPrimary,
+    primaryContainer = palette.primaryContainer,
+    onPrimaryContainer = palette.onPrimary,
+    inversePrimary = palette.heroTo,
+    secondary = palette.income,
+    onSecondary = IvyColors.White,
+    secondaryContainer = if (palette.isLight) IvyColors.Green.light else IvyColors.Green.dark,
+    onSecondaryContainer = IvyColors.White,
+    tertiary = palette.income,
+    onTertiary = IvyColors.White,
+    tertiaryContainer = if (palette.isLight) IvyColors.Green.light else IvyColors.Green.dark,
+    onTertiaryContainer = IvyColors.White,
+
+    error = palette.expense,
+    onError = IvyColors.White,
+    errorContainer = if (palette.isLight) IvyColors.Red.light else IvyColors.Red.dark,
+    onErrorContainer = IvyColors.White,
+
+    background = palette.background,
+    onBackground = palette.onBackground,
+    surface = palette.surface,
+    onSurface = palette.onBackground,
+    surfaceVariant = palette.surfaceVariant,
+    onSurfaceVariant = palette.onSurfaceVariant,
+    surfaceTint = palette.primary,
+    inverseSurface = if (palette.isLight) IvyColors.DarkGray else IvyColors.LightGray,
+    inverseOnSurface = if (palette.isLight) IvyColors.White else palette.background,
+
+    outline = palette.onSurfaceVariant,
+    outlineVariant = palette.border,
+    scrim = IvyColors.ExtraDarkGray.copy(alpha = 0.8f),
+)
 
 private fun ivyLightColorScheme(): ColorScheme = ColorScheme(
     primary = IvyColors.Purple.primary,

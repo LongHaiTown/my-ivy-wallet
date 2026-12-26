@@ -495,4 +495,26 @@
     <string name="bill_paid">Your bill for %1$s %2$s has been paid</string>
     <string name="language">Language</string>
     <string name="advanced_features">Advanced features</string>
+    <string name="ui_style">Interface style</string>
+    <string name="ui_style_legacy">Legacy</string>
+    <string name="ui_style_modern">Modern</string>
+    <string name="ui_style_modern_desc">Switch between classic Ivy layout and Modern Bento (Hero gradient, MoM delta, Ratio bar, crisp cards &amp; Budget pace).</string>
+    <string name="light_themes_section">LIGHT MODE THEMES</string>
+    <string name="dark_themes_section">DARK MODE THEMES</string>
+    <string name="theme_active">Active</string>
+    <string name="theme_light_ivy_classic">Ivy Classic</string>
+    <string name="theme_light_warm_paper">Warm Paper</string>
+    <string name="theme_light_mint_finance">Mint Finance</string>
+    <string name="theme_light_ocean_crisp">Ocean Crisp</string>
+    <string name="theme_dark_slate_indigo">Slate Indigo</string>
+    <string name="theme_dark_soft_graphite">Soft Graphite</string>
+    <string name="theme_dark_midnight_ocean">Midnight Ocean</string>
+    <string name="theme_dark_ivy_obsidian">Ivy Obsidian</string>
+    <string name="available_balance">Available Balance</string>
+    <string name="total_net_worth">Total net worth</string>
+    <string name="savings_reserves">Savings</string>
+    <string name="vs_prev_period">%1$s vs prev</string>
+    <string name="net_cashflow">Net cash flow:</string>
+    <string name="cashflow_ratio">Income / Expense ratio: %1$d%% / %2$d%%</string>
+    <string name="budget_pace_label">Pace: %1$d%%</string>
 </resources>

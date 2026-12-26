@@ -32,6 +32,7 @@ import com.ivy.legacy.data.AppBaseData
 import com.ivy.legacy.data.BufferInfo
 import com.ivy.legacy.data.LegacyDueSection
 import com.ivy.legacy.data.model.MainTab
+import com.ivy.legacy.data.model.Month
 import com.ivy.legacy.data.model.TimePeriod
 import com.ivy.legacy.data.model.toUTCCloseTimeRange
 import com.ivy.legacy.datamodel.Account
@@ -69,9 +70,11 @@ import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.math.BigDecimal
+import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import javax.inject.Inject
+import kotlin.math.roundToInt
 
 @Stable
 @HiltViewModel
@@ -118,6 +121,10 @@ class HomeViewModel @Inject constructor(
     private var history by mutableStateOf<ImmutableList<TransactionHistoryItem>>(persistentListOf())
     private var stats by mutableStateOf(IncomeExpensePair.zero())
     private var balance by mutableStateOf(BigDecimal.ZERO)
+    private var totalNetWorth by mutableStateOf(BigDecimal.ZERO)
+    private var savingBalance by mutableStateOf(BigDecimal.ZERO)
+    private var incomeDeltaPercent by mutableStateOf<Int?>(null)
+    private var expenseDeltaPercent by mutableStateOf<Int?>(null)
     private var buffer by mutableStateOf(
         BufferInfo(
             amount = BigDecimal.ZERO,
@@ -170,6 +177,10 @@ class HomeViewModel @Inject constructor(
             hideIncome = getHideIncome(),
             shouldShowAccountSpecificColorInTransactions = getShouldShowAccountSpecificColorInTransactions(),
             cloudSync = getCloudSyncState(),
+            totalNetWorth = totalNetWorth,
+            savingBalance = savingBalance,
+            incomeDeltaPercent = incomeDeltaPercent,
+            expenseDeltaPercent = expenseDeltaPercent,
         )
     }
 
@@ -396,8 +407,52 @@ class HomeViewModel @Inject constructor(
         val balanceAmount = calcWalletBalanceAct(
             CalcWalletBalanceAct.Input(baseCurrency = settings.baseCurrency)
         )
+        val netWorthAmount = calcWalletBalanceAct(
+            CalcWalletBalanceAct.Input(
+                baseCurrency = settings.baseCurrency,
+                withExcluded = true
+            )
+        )
+
+        var nextIncomeDelta: Int? = null
+        var nextExpenseDelta: Int? = null
+        val activeMonth = period.month
+        if (activeMonth != null) {
+            val activeYear = period.year ?: dateNowUTC().year
+            val prevDate = LocalDate.of(activeYear, activeMonth.monthValue, 1).minusMonths(1)
+            val prevPeriod = TimePeriod(
+                month = Month.fromMonthValue(prevDate.monthValue),
+                year = prevDate.year
+            )
+            val prevRange = prevPeriod.toRange(
+                startDateOfMonth = ivyContext.startDayOfMonth,
+                timeConverter = timeConverter,
+                timeProvider = timeProvider
+            ).toUTCCloseTimeRange()
+            val prevStats = calcIncomeExpenseAct(
+                CalcIncomeExpenseAct.Input(
+                    baseCurrency = settings.baseCurrency,
+                    accounts = accounts,
+                    range = prevRange
+                )
+            )
+            val curInc = incomeExpense.income.toDouble()
+            val prevInc = prevStats.income.toDouble()
+            if (prevInc > 0.0) {
+                nextIncomeDelta = (((curInc - prevInc) / prevInc) * 100.0).roundToInt()
+            }
+            val curExp = incomeExpense.expense.toDouble()
+            val prevExp = prevStats.expense.toDouble()
+            if (prevExp > 0.0) {
+                nextExpenseDelta = (((curExp - prevExp) / prevExp) * 100.0).roundToInt()
+            }
+        }
 
         balance = balanceAmount
+        totalNetWorth = netWorthAmount
+        savingBalance = netWorthAmount.subtract(balanceAmount)
+        incomeDeltaPercent = nextIncomeDelta
+        expenseDeltaPercent = nextExpenseDelta
         stats = incomeExpense
 
         return Triple(settings, timeRange, balanceAmount)

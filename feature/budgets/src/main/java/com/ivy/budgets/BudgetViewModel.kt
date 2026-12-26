@@ -65,6 +65,7 @@ class BudgetViewModel @Inject constructor(
 
     private val baseCurrency = mutableStateOf("")
     private val timeRange = mutableStateOf<FromToTimeRange?>(null)
+    private val periodPaceFraction = mutableStateOf<Float?>(null)
     private val budgets = mutableStateOf<ImmutableList<DisplayBudget>>(persistentListOf())
     private val categories = mutableStateOf<ImmutableList<Category>>(persistentListOf())
     private val accounts = mutableStateOf<ImmutableList<Account>>(persistentListOf())
@@ -90,7 +91,8 @@ class BudgetViewModel @Inject constructor(
             totalRemainingBudgetText = getTotalRemainingBudgetText(),
             timeRange = getTimeRange(),
             reorderModalVisible = getReorderModalVisible(),
-            budgetModalData = getBudgetModalData()
+            budgetModalData = getBudgetModalData(),
+            periodPaceFraction = periodPaceFraction.value,
         )
     }
 
@@ -220,6 +222,19 @@ class BudgetViewModel @Inject constructor(
             this@BudgetViewModel.accounts.value = accounts
             this@BudgetViewModel.baseCurrency.value = baseCurrency
             this@BudgetViewModel.timeRange.value = timeRange
+            val fromMillis = timeRange.from?.toEpochMilli()
+            val toMillis = timeRange.to?.toEpochMilli()
+            val nowMillis = timeProvider.utcNow().toEpochMilli()
+            periodPaceFraction.value = if (fromMillis != null && toMillis != null && toMillis > fromMillis) {
+                if (nowMillis in fromMillis..toMillis) {
+                    ((nowMillis - fromMillis).toFloat() / (toMillis - fromMillis).toFloat())
+                        .coerceIn(0f, 1f)
+                } else {
+                    null
+                }
+            } else {
+                null
+            }
         }
     }
 

@@ -33,10 +33,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.ivy.base.legacy.UiStyle
 import com.ivy.base.model.TransactionType
 import com.ivy.design.api.LocalTimeConverter
 import com.ivy.design.api.LocalTimeFormatter
 import com.ivy.design.api.LocalTimeProvider
+import com.ivy.design.l0_system.LocalUiStyle
 import com.ivy.design.l0_system.UI
 import com.ivy.design.l0_system.style
 import com.ivy.design.utils.thenIf
@@ -66,6 +68,7 @@ import com.ivy.wallet.ui.theme.components.BalanceRowMini
 import com.ivy.wallet.ui.theme.components.IvyIcon
 import com.ivy.wallet.ui.theme.components.IvyOutlinedButton
 import com.ivy.wallet.ui.theme.wallet.AmountCurrencyB1
+import java.math.BigDecimal
 import kotlin.math.absoluteValue
 
 @ExperimentalAnimationApi
@@ -311,8 +314,39 @@ fun CashFlowInfo(
     onBalanceClick: () -> Unit,
     percentExpanded: Float,
     onHiddenBalanceClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    totalNetWorth: BigDecimal = balance.toBigDecimal(),
+    savingBalance: BigDecimal = BigDecimal.ZERO,
+    incomeDeltaPercent: Int? = null,
+    expenseDeltaPercent: Int? = null,
 ) {
+    if (LocalUiStyle.current == UiStyle.MODERN) {
+        ModernCashFlowHero(
+            modifier = modifier
+                .verticalSwipeListener(
+                    sensitivity = Constants.SWIPE_DOWN_THRESHOLD_OPEN_MORE_MENU,
+                    state = rememberSwipeListenerState(),
+                    onSwipeDown = {
+                        onOpenMoreMenu()
+                    },
+                ),
+            currency = currency,
+            balance = balance,
+            totalNetWorth = totalNetWorth.toDouble(),
+            savingBalance = savingBalance.toDouble(),
+            monthlyIncome = monthlyIncome,
+            monthlyExpenses = monthlyExpenses,
+            incomeDeltaPercent = incomeDeltaPercent,
+            expenseDeltaPercent = expenseDeltaPercent,
+            hideBalance = hideBalance,
+            hideIncome = hideIncome,
+            onBalanceClick = onBalanceClick,
+            onHiddenBalanceClick = onHiddenBalanceClick,
+            onHiddenIncomeClick = onHiddenIncomeClick,
+        )
+        return
+    }
+
     Column(
         modifier = modifier
             .verticalSwipeListener(
