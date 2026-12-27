@@ -30,16 +30,23 @@ import {
   DARK_THEMES,
   LIGHT_THEMES,
   SUPPORTED_CURRENCIES,
+  WIDGET_LAYOUTS,
   useSettings,
   type DarkThemeId,
   type LightThemeId,
   type ThemeMode,
+  type WidgetLayoutMode,
 } from "@/lib/settings";
 import {
   SUPPORTED_LANGUAGES,
   useI18n,
   type TranslationKey,
 } from "@/lib/i18n";
+import {
+  isTauriRuntime,
+  saveWidgetPosition,
+  type WidgetPosition,
+} from "@/lib/windowEvents";
 import {
   isSupabaseConfigured,
   supabase,
@@ -364,6 +371,19 @@ export function SettingsView({
     resetSettings();
     setResetDialogOpen(false);
     toast.success(t("settings.resetSuccess"));
+  }
+
+  async function handleResetWidgetPosition() {
+    saveWidgetPosition(null);
+    if (isTauriRuntime()) {
+      try {
+        const pos = await invoke<WidgetPosition>("reset_widget_position");
+        saveWidgetPosition(pos);
+      } catch {
+        // Ignore if widget window is unavailable
+      }
+    }
+    toast.success(t("widget.settingsResetPosDone"));
   }
 
   function openDeleteModal() {
@@ -1206,12 +1226,125 @@ export function SettingsView({
               </div>
 
               <div className="rounded-xl border border-border bg-secondary/40 p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <div className="text-xs font-bold text-foreground">
+                      {t("widget.settingsTitle")}
+                    </div>
+                    <p className="text-[11px] text-muted-foreground">
+                      {t("widget.settingsDesc")}
+                    </p>
+                  </div>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => void handleResetWidgetPosition()}
+                    className="h-7 text-xs"
+                  >
+                    <RotateCcw className="size-3.5" />
+                    {t("widget.settingsResetPos")}
+                  </Button>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <SettingToggleRow
+                    checked={settings.widgetVisible}
+                    onChange={(next) => updateSettings({ widgetVisible: next })}
+                    label={t("widget.settingsShowLabel")}
+                    description={t("widget.settingsShowDesc")}
+                  />
+                  <SettingToggleRow
+                    checked={settings.widgetAlwaysOnTop}
+                    onChange={(next) =>
+                      updateSettings({ widgetAlwaysOnTop: next })
+                    }
+                    label={t("widget.settingsPinLabel")}
+                    description={t("widget.settingsPinDesc")}
+                  />
+                </div>
+
+                {/* Widget Appearance Preset Picker */}
+                <div className="space-y-2 pt-1">
+                  <Label className="text-xs font-semibold text-foreground">
+                    {t("widget.layoutLabel")}
+                  </Label>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                    {WIDGET_LAYOUTS.map((mode: WidgetLayoutMode) => {
+                      const selected = settings.widgetLayout === mode;
+                      return (
+                        <button
+                          key={mode}
+                          type="button"
+                          onClick={() => updateSettings({ widgetLayout: mode })}
+                          className={cn(
+                            "flex flex-col gap-2 rounded-xl border p-2.5 text-left transition-all cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                            selected
+                              ? "border-primary bg-primary/5 shadow-xs"
+                              : "border-border bg-card hover:border-foreground/25"
+                          )}
+                        >
+                          {/* Mini Wireframe Preview */}
+                          <div className="flex h-16 w-full flex-col justify-center gap-1.5 rounded-lg border border-border bg-background/80 p-2">
+                            <div className="flex items-center gap-1">
+                              <span className="h-2.5 w-6 rounded-full bg-expense/80" />
+                              <span className="h-2.5 w-6 rounded-full bg-income/80" />
+                              <span className="size-2.5 rounded-full bg-transfer/80" />
+                              <span className="ml-auto size-2 rounded-full bg-muted-foreground/40" />
+                            </div>
+                            {mode !== "compact" && (
+                              <div className="flex items-center justify-between rounded-md border border-border/70 bg-card px-1.5 py-1">
+                                <span className="h-1.5 w-8 rounded-full bg-muted-foreground/40" />
+                                <span className="h-1.5 w-10 rounded-full bg-foreground/70" />
+                              </div>
+                            )}
+                            {mode === "recent" && (
+                              <div className="flex flex-col gap-1">
+                                <div className="flex items-center justify-between">
+                                  <span className="h-1 w-12 rounded-full bg-muted-foreground/35" />
+                                  <span className="h-1 w-6 rounded-full bg-expense/60" />
+                                </div>
+                                <div className="flex items-center justify-between">
+                                  <span className="h-1 w-10 rounded-full bg-muted-foreground/35" />
+                                  <span className="h-1 w-6 rounded-full bg-income/60" />
+                                </div>
+                              </div>
+                            )}
+                          </div>
+
+                          <div className="flex items-start justify-between gap-1.5">
+                            <div className="min-w-0">
+                              <div className="truncate text-xs font-bold text-foreground">
+                                {t(`widget.layout.${mode}` as TranslationKey)}
+                              </div>
+                              <div className="line-clamp-2 text-[11px] leading-snug text-muted-foreground">
+                                {t(`widget.layoutDesc.${mode}` as TranslationKey)}
+                              </div>
+                            </div>
+                            {selected && (
+                              <span className="inline-flex size-4 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">
+                                <Check className="size-2.5" />
+                              </span>
+                            )}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+
+              <div className="rounded-xl border border-border bg-secondary/40 p-4 space-y-3">
                 <div className="flex items-center gap-2 text-xs font-bold text-foreground">
                   <Keyboard className="size-4 text-primary" />
                   <span>{t("settings.shortcutsTitle")}</span>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 text-xs">
                   {[
+                    {
+                      key: "Ctrl + Shift + I",
+                      desc: t("widget.settingsHotkeyLabel"),
+                    },
                     { key: "Ctrl + K", desc: t("settings.shortcutCommandPalette") },
                     { key: "N", desc: t("settings.shortcutNewTx") },
                     { key: "Ctrl + H", desc: t("settings.shortcutHideBalance") },

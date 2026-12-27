@@ -25,6 +25,7 @@ import {
 } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
 import { useSettings } from "@/lib/settings";
+import type { QuickTxDraft } from "@/lib/windowEvents";
 import {
   Sheet,
   SheetContent,
@@ -48,6 +49,7 @@ import { cn } from "@/lib/utils";
 interface Props {
   open: boolean;
   editingTx: TransactionRow | null;
+  initialDraft?: QuickTxDraft | null;
   initialTagIds: string[];
   accounts: AccountRow[];
   categories: CategoryRow[];
@@ -67,6 +69,7 @@ function toLocalDateTimeInputValue(iso: string | null): string {
 export function TransactionModal({
   open,
   editingTx,
+  initialDraft,
   initialTagIds,
   accounts,
   categories,
@@ -111,6 +114,27 @@ export function TransactionModal({
       setDescription(editingTx.description ?? "");
       setDateTimeLocal(toLocalDateTimeInputValue(editingTx.date_time));
       setSelectedTags(initialTagIds);
+    } else if (initialDraft) {
+      setType(initialDraft.type);
+      setAmount(initialDraft.amountRaw ?? "");
+      setAccountId(
+        initialDraft.accountId &&
+          accounts.some((a) => a.id === initialDraft.accountId)
+          ? initialDraft.accountId
+          : accounts[0]?.id ?? ""
+      );
+      setToAccountId(
+        initialDraft.toAccountId &&
+          accounts.some((a) => a.id === initialDraft.toAccountId)
+          ? initialDraft.toAccountId
+          : accounts[1]?.id ?? accounts[0]?.id ?? ""
+      );
+      setToAmount(initialDraft.toAmountRaw ?? "");
+      setCategoryId(initialDraft.categoryId ?? "");
+      setTitle(initialDraft.title ?? "");
+      setDescription("");
+      setDateTimeLocal(toLocalDateTimeInputValue(null));
+      setSelectedTags([]);
     } else {
       setType("EXPENSE");
       setAmount("");
@@ -123,7 +147,7 @@ export function TransactionModal({
       setDateTimeLocal(toLocalDateTimeInputValue(null));
       setSelectedTags([]);
     }
-  }, [open, editingTx, initialTagIds, accounts]);
+  }, [open, editingTx, initialDraft, initialTagIds, accounts]);
 
   function toggleTag(id: string) {
     setSelectedTags((prev) =>

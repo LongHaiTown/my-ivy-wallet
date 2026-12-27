@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
 import type { Session } from "@supabase/supabase-js";
 import { Loader2, AlertTriangle, RefreshCw } from "lucide-react";
 import { isSupabaseConfigured, supabase } from "@/lib/supabase";
@@ -31,6 +33,15 @@ import {
 import { argbIntToHex } from "@/lib/format";
 import { useSettings, type ThemeMode } from "@/lib/settings";
 import { useI18n } from "@/lib/i18n";
+import {
+  emitCrossWindow,
+  isTauriRuntime,
+  listenCrossWindow,
+  loadWidgetPosition,
+  type AuthChangedPayload,
+  type DataChangedPayload,
+  type QuickTxDraft,
+} from "@/lib/windowEvents";
 import {
   LoginView,
   type OfflineOnboardingOptions,
@@ -66,6 +77,9 @@ export function App() {
 
   const [txModalOpen, setTxModalOpen] = useState(false);
   const [editingTx, setEditingTx] = useState<TransactionRow | null>(null);
+  const [txInitialDraft, setTxInitialDraft] = useState<QuickTxDraft | null>(
+    null
+  );
   const [commandOpen, setCommandOpen] = useState(false);
   const [selectedPeriodKey, setSelectedPeriodKey] = useState<string | null>(
     null
@@ -110,6 +124,10 @@ export function App() {
         setDesktopOnboarded(true);
         setOnboarded(true);
       }
+      void emitCrossWindow<AuthChangedPayload>("ivy:auth-changed", {
+        signedIn: Boolean(nextSession),
+        onboarded: Boolean(nextSession || isDesktopOnboarded()),
+      });
     });
     return () => {
       mounted = false;
@@ -147,6 +165,95 @@ export function App() {
       setLastSyncedAt(null);
     }
   }, [isReadyToUse, loadData]);
+
+  // Sync readiness & persisted Mini-Widget visibility to Rust backend
+  useEffect(() => {
+    if (!isTauriRuntime()) return;
+    invoke("set_widget_ready", { ready: isReadyToUse })
+      .then(() => {
+        if (isReadyToUse && settings.widgetVisible) {
+          const savedPos = loadWidgetPosition();
+          return invoke("show_widget_window", {
+            x: savedPos?.x ?? null,
+            y: savedPos?.y ?? null,
+            alwaysOnTop: settings.widgetAlwaysOnTop,
+            focus: false,
+          });
+        }
+        return invoke("hide_widget_window");
+      })
+      .catch(() => {});
+  }, [isReadyToUse, settings.widgetVisible, settings.widgetAlwaysOnTop]);
+
+  // Cross-window listeners: refresh on widget mutations, open full editor draft, sync visibility
+  useEffect(() => {
+    const unlistenData = listenCrossWindow<DataChangedPayload>(
+      "ivy:data-changed",
+      () => {
+        void loadData();
+      },
+      { ignoreSelf: true }
+    );
+
+    const openDraft = (raw: string | QuickTxDraft) => {
+      try {
+        const draft: QuickTxDraft =
+          typeof raw === "string" ? (JSON.parse(raw) as QuickTxDraft) : raw;
+        setEditingTx(null);
+        setTxInitialDraft(draft);
+        setTxModalOpen(true);
+      } catch {
+        // Ignore malformed draft payload
+      }
+    };
+
+    const unlistenDraftBus = listenCrossWindow<QuickTxDraft>(
+      "ivy:open-tx-editor",
+      (payload) => openDraft(payload),
+      { ignoreSelf: true }
+    );
+
+    const tauriCleanups: Array<() => void> = [];
+    let active = true;
+    if (isTauriRuntime()) {
+      listen<boolean>("ivy:widget-visibility", (event) => {
+        if (!active) return;
+        const visible = Boolean(event.payload);
+        if (visible !== settings.widgetVisible) {
+          updateSettings({ widgetVisible: visible });
+        }
+      })
+        .then((fn) => {
+          if (!active) fn();
+          else tauriCleanups.push(fn);
+        })
+        .catch(() => {});
+
+      listen<string>("ivy:open-tx-editor", (event) => {
+        if (!active) return;
+        openDraft(event.payload);
+      })
+        .then((fn) => {
+          if (!active) fn();
+          else tauriCleanups.push(fn);
+        })
+        .catch(() => {});
+    }
+
+    return () => {
+      active = false;
+      unlistenData();
+      unlistenDraftBus();
+      tauriCleanups.forEach((fn) => fn());
+    };
+  }, [loadData, settings.widgetVisible, updateSettings]);
+
+  const handleMutationRefresh = useCallback(async () => {
+    await loadData();
+    void emitCrossWindow<DataChangedPayload>("ivy:data-changed", {
+      reason: "mutation",
+    });
+  }, [loadData]);
 
   // Background auto-refresh interval
   useEffect(() => {
@@ -216,6 +323,10 @@ export function App() {
     }
     setDesktopOnboarded(true);
     setOnboarded(true);
+    void emitCrossWindow<AuthChangedPayload>("ivy:auth-changed", {
+      signedIn: false,
+      onboarded: true,
+    });
     if (options.openImportImmediately) {
       setActiveTab("settings");
       setPendingOpenImport(true);
@@ -228,6 +339,10 @@ export function App() {
     }
     setDesktopOnboarded(true);
     setOnboarded(true);
+    void emitCrossWindow<AuthChangedPayload>("ivy:auth-changed", {
+      signedIn: false,
+      onboarded: true,
+    });
   }
 
   const computed = useMemo(() => {
@@ -460,7 +575,7 @@ export function App() {
             existingTags={bundle?.tags ?? []}
             initialOpenImport={pendingOpenImport}
             onClearInitialOpenImport={() => setPendingOpenImport(false)}
-            onRefresh={loadData}
+            onRefresh={handleMutationRefresh}
             onSignOut={() => void handleSignOut()}
           />
         ) : !bundle || !computed ? (
@@ -552,7 +667,7 @@ export function App() {
                 categoryUsage={computed.categoryUsage}
                 budgetsProgress={computed.budgetsProgress}
                 activeMonthLabel={computed.activeMonthLabel}
-                onChanged={loadData}
+                onChanged={handleMutationRefresh}
                 onOpenSettings={() => setActiveTab("settings")}
               />
             )}
@@ -564,12 +679,16 @@ export function App() {
         <TransactionModal
           open={txModalOpen}
           editingTx={editingTx}
+          initialDraft={txInitialDraft}
           initialTagIds={editingTx ? bundle.txTagsMap[editingTx.id] ?? [] : []}
           accounts={bundle.accounts}
           categories={bundle.categories}
           tags={bundle.tags}
-          onClose={() => setTxModalOpen(false)}
-          onSaved={loadData}
+          onClose={() => {
+            setTxModalOpen(false);
+            setTxInitialDraft(null);
+          }}
+          onSaved={handleMutationRefresh}
         />
       )}
 

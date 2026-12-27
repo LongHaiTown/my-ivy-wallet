@@ -188,6 +188,66 @@ export interface WalletDataBundle {
   txTagsMap: Record<string, string[]>;
 }
 
+export interface WidgetMetaBundle {
+  accounts: Tables<"accounts">[];
+  categories: Tables<"categories">[];
+}
+
+export interface WidgetSummaryBundle extends WidgetMetaBundle {
+  transactions: Tables<"transactions">[];
+}
+
+export async function fetchWidgetMeta(
+  supabase: SupabaseClient<Database>,
+  mode?: DataStorageMode
+): Promise<WidgetMetaBundle> {
+  if ((await resolveMode(mode)) === "local") {
+    const [accounts, categories] = await Promise.all([
+      localGetAllActive("accounts"),
+      localGetAllActive("categories"),
+    ]);
+    accounts.sort((a, b) => (a.order_num ?? 0) - (b.order_num ?? 0));
+    categories.sort((a, b) => (a.order_num ?? 0) - (b.order_num ?? 0));
+    return { accounts, categories };
+  }
+
+  const [accountsRes, categoriesRes] = await Promise.all([
+    supabase
+      .from("accounts")
+      .select("*")
+      .is("deleted_at", null)
+      .order("order_num", { ascending: true }),
+    supabase
+      .from("categories")
+      .select("*")
+      .is("deleted_at", null)
+      .order("order_num", { ascending: true }),
+  ]);
+
+  if (accountsRes.error) throw accountsRes.error;
+  if (categoriesRes.error) throw categoriesRes.error;
+
+  return {
+    accounts: accountsRes.data ?? [],
+    categories: categoriesRes.data ?? [],
+  };
+}
+
+export async function fetchWidgetSummary(
+  supabase: SupabaseClient<Database>,
+  mode?: DataStorageMode
+): Promise<WidgetSummaryBundle> {
+  const resolved = await resolveMode(mode);
+  const [meta, transactions] = await Promise.all([
+    fetchWidgetMeta(supabase, resolved),
+    fetchAllActiveTransactions(supabase, resolved),
+  ]);
+  return {
+    ...meta,
+    transactions,
+  };
+}
+
 export async function fetchWalletBundle(
   supabase: SupabaseClient<Database>,
   mode?: DataStorageMode

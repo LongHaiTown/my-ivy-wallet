@@ -501,6 +501,32 @@
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
   }
+
+  html[data-window="widget"],
+  html[data-window="widget"] body,
+  html[data-window="widget"] #root {
+    background-color: transparent !important;
+    overflow: hidden;
+  }
+}
+
+/* Sleek hover-only 4px scrollbar for compact mini-widget pill lists */
+.widget-scroll::-webkit-scrollbar {
+  width: 4px;
+  height: 4px;
+}
+
+.widget-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.widget-scroll::-webkit-scrollbar-thumb {
+  background: transparent;
+  border-radius: 9999px;
+}
+
+.widget-scroll:hover::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
 }
 
 @layer utilities {
