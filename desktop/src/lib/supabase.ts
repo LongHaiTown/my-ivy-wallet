@@ -12,13 +12,18 @@ const supabaseKey = rawKey?.trim() ?? "";
 export const SUPABASE_URL = supabaseUrl;
 export const isSupabaseConfigured = Boolean(supabaseUrl && supabaseKey);
 
+const isWidgetMode =
+  typeof window !== "undefined" &&
+  new URLSearchParams(window.location.search).get("window") === "widget";
+
 export const supabase = createClient<Database>(
   isSupabaseConfigured ? supabaseUrl : "https://offline.local.invalid",
   isSupabaseConfigured ? supabaseKey : "offline-placeholder-key",
   {
     auth: {
       persistSession: isSupabaseConfigured,
-      autoRefreshToken: isSupabaseConfigured,
+      // Only main window owns background token rotation to prevent dual-WebView refresh races
+      autoRefreshToken: isSupabaseConfigured && !isWidgetMode,
       detectSessionInUrl: false,
     },
   }

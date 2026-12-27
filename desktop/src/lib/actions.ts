@@ -29,6 +29,7 @@ export interface TransactionInput {
 export interface ActionResult {
   ok: boolean;
   error?: string;
+  sessionExpired?: boolean;
 }
 
 function validateTxInput(input: TransactionInput): string | null {
@@ -64,7 +65,8 @@ async function getCurrentUser() {
 }
 
 export async function createTransaction(
-  input: TransactionInput
+  input: TransactionInput,
+  explicitMode?: "cloud" | "local"
 ): Promise<ActionResult> {
   const validationError = validateTxInput(input);
   if (validationError) return { ok: false, error: validationError };
@@ -83,8 +85,25 @@ export async function createTransaction(
     input.type === "TRANSFER" ? null : input.categoryId || null;
   const normalizedDateIso = new Date(input.dateTimeIso).toISOString();
 
-  const user = await getCurrentUser();
-  if (!user) {
+  let cloudUserId: string | null = null;
+  if (explicitMode === "cloud") {
+    const {
+      data: { session },
+    } = await supabase.auth.getSession();
+    if (!session?.user) {
+      return {
+        ok: false,
+        sessionExpired: true,
+        error: "Cloud session expired. Please sign in again in the main window.",
+      };
+    }
+    cloudUserId = session.user.id;
+  } else if (explicitMode !== "local") {
+    const user = await getCurrentUser();
+    cloudUserId = user?.id ?? null;
+  }
+
+  if (!cloudUserId) {
     await localPutOne("transactions", {
       id: txId,
       user_id: LOCAL_USER_ID,
@@ -127,7 +146,7 @@ export async function createTransaction(
 
   const { error: txError } = await supabase.from("transactions").insert({
     id: txId,
-    user_id: user.id,
+    user_id: cloudUserId,
     account_id: input.accountId,
     type: input.type,
     amount: input.amount,
@@ -143,12 +162,19 @@ export async function createTransaction(
   });
 
   if (txError) {
-    return { ok: false, error: `Lỗi tạo giao dịch: ${txError.message}` };
+    const isAuthError =
+      txError.code === "PGRST301" ||
+      txError.message.toLowerCase().includes("jwt");
+    return {
+      ok: false,
+      sessionExpired: isAuthError,
+      error: `Lỗi tạo giao dịch: ${txError.message}`,
+    };
   }
 
   if (input.tagIds.length > 0) {
     const tagRows = input.tagIds.map((tagId) => ({
-      user_id: user.id,
+      user_id: cloudUserId,
       tag_id: tagId,
       associated_id: txId,
       created_at: nowIso,

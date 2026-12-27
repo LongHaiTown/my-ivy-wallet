@@ -10,8 +10,15 @@ import {
 } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { normalizeLanguage, type AppLanguage } from "@/lib/i18n/types";
+import {
+  emitCrossWindow,
+  isTauriRuntime,
+  listenCrossWindow,
+  type SettingsChangedPayload,
+} from "@/lib/windowEvents";
 
 export type ThemeMode = "light" | "dark" | "auto";
+export type WidgetLayoutMode = "compact" | "balance" | "recent";
 export type LightThemeId =
   | "ivy-classic"
   | "warm-paper"
@@ -37,6 +44,12 @@ export const DARK_THEMES: DarkThemeId[] = [
   "ivy-obsidian",
 ];
 
+export const WIDGET_LAYOUTS: WidgetLayoutMode[] = [
+  "compact",
+  "balance",
+  "recent",
+];
+
 export interface DesktopSettings {
   displayName: string;
   defaultCurrency: string;
@@ -50,6 +63,9 @@ export interface DesktopSettings {
   treatTransfersAsIncomeExpense: boolean;
   autoRefreshMinutes: number;
   closeToTray: boolean;
+  widgetVisible: boolean;
+  widgetAlwaysOnTop: boolean;
+  widgetLayout: WidgetLayoutMode;
 }
 
 export interface CurrencyOption {
@@ -85,6 +101,9 @@ export const DEFAULT_SETTINGS: DesktopSettings = {
   treatTransfersAsIncomeExpense: false,
   autoRefreshMinutes: 0,
   closeToTray: true,
+  widgetVisible: false,
+  widgetAlwaysOnTop: true,
+  widgetLayout: "compact",
 };
 
 const SETTINGS_STORAGE_KEY = "ivy-desktop-settings";
@@ -128,6 +147,16 @@ function normalizeCurrency(value: unknown): string {
 function normalizeAutoRefresh(value: unknown): number {
   const num = Number(value);
   return ALLOWED_REFRESH_MINUTES.has(num) ? num : 0;
+}
+
+function normalizeWidgetLayout(value: unknown): WidgetLayoutMode {
+  if (
+    typeof value === "string" &&
+    WIDGET_LAYOUTS.includes(value as WidgetLayoutMode)
+  ) {
+    return value as WidgetLayoutMode;
+  }
+  return DEFAULT_SETTINGS.widgetLayout;
 }
 
 export function loadSettings(): DesktopSettings {
@@ -177,6 +206,15 @@ export function loadSettings(): DesktopSettings {
         typeof parsed.closeToTray === "boolean"
           ? parsed.closeToTray
           : DEFAULT_SETTINGS.closeToTray,
+      widgetVisible:
+        typeof parsed.widgetVisible === "boolean"
+          ? parsed.widgetVisible
+          : DEFAULT_SETTINGS.widgetVisible,
+      widgetAlwaysOnTop:
+        typeof parsed.widgetAlwaysOnTop === "boolean"
+          ? parsed.widgetAlwaysOnTop
+          : DEFAULT_SETTINGS.widgetAlwaysOnTop,
+      widgetLayout: normalizeWidgetLayout(parsed.widgetLayout),
     };
   } catch {
     return { ...DEFAULT_SETTINGS };
@@ -243,11 +281,21 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     document.documentElement.dataset.lightTheme = settings.lightTheme;
     document.documentElement.dataset.darkTheme = settings.darkTheme;
     document.documentElement.lang = settings.language;
-    saveSettings(settings);
-  }, [settings, resolvedDark]);
+  }, [settings.lightTheme, settings.darkTheme, settings.language, resolvedDark]);
+
+  // Listen to settings changes from the other window (loop-free via senderWindow filter)
+  useEffect(() => {
+    return listenCrossWindow<SettingsChangedPayload>(
+      "ivy:settings-changed",
+      () => {
+        setSettings(loadSettings());
+      },
+      { ignoreSelf: true }
+    );
+  }, []);
 
   useEffect(() => {
-    if (typeof window !== "undefined" && "__TAURI_INTERNALS__" in window) {
+    if (isTauriRuntime()) {
       invoke("set_close_to_tray", { enabled: settings.closeToTray }).catch(
         () => {
           // Ignore when running outside Tauri or before command registration
@@ -256,43 +304,63 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     }
   }, [settings.closeToTray]);
 
+  useEffect(() => {
+    if (isTauriRuntime()) {
+      invoke("set_widget_always_on_top", {
+        enabled: settings.widgetAlwaysOnTop,
+      }).catch(() => {
+        // Ignore when running outside Tauri
+      });
+    }
+  }, [settings.widgetAlwaysOnTop]);
+
   const updateSettings = useCallback((patch: Partial<DesktopSettings>) => {
-    setSettings((prev) => ({
-      ...prev,
-      ...patch,
-      defaultCurrency:
-        patch.defaultCurrency !== undefined
-          ? normalizeCurrency(patch.defaultCurrency)
-          : prev.defaultCurrency,
-      language:
-        patch.language !== undefined
-          ? normalizeLanguage(patch.language)
-          : prev.language,
-      theme:
-        patch.theme !== undefined ? normalizeTheme(patch.theme) : prev.theme,
-      lightTheme:
-        patch.lightTheme !== undefined
-          ? normalizeLightTheme(patch.lightTheme)
-          : prev.lightTheme,
-      darkTheme:
-        patch.darkTheme !== undefined
-          ? normalizeDarkTheme(patch.darkTheme)
-          : prev.darkTheme,
-      startDayOfMonth:
-        patch.startDayOfMonth !== undefined
-          ? clampStartDay(patch.startDayOfMonth)
-          : prev.startDayOfMonth,
-      autoRefreshMinutes:
-        patch.autoRefreshMinutes !== undefined
-          ? normalizeAutoRefresh(patch.autoRefreshMinutes)
-          : prev.autoRefreshMinutes,
-    }));
+    setSettings((prev) => {
+      const next: DesktopSettings = {
+        ...prev,
+        ...patch,
+        defaultCurrency:
+          patch.defaultCurrency !== undefined
+            ? normalizeCurrency(patch.defaultCurrency)
+            : prev.defaultCurrency,
+        language:
+          patch.language !== undefined
+            ? normalizeLanguage(patch.language)
+            : prev.language,
+        theme:
+          patch.theme !== undefined ? normalizeTheme(patch.theme) : prev.theme,
+        lightTheme:
+          patch.lightTheme !== undefined
+            ? normalizeLightTheme(patch.lightTheme)
+            : prev.lightTheme,
+        darkTheme:
+          patch.darkTheme !== undefined
+            ? normalizeDarkTheme(patch.darkTheme)
+            : prev.darkTheme,
+        startDayOfMonth:
+          patch.startDayOfMonth !== undefined
+            ? clampStartDay(patch.startDayOfMonth)
+            : prev.startDayOfMonth,
+        autoRefreshMinutes:
+          patch.autoRefreshMinutes !== undefined
+            ? normalizeAutoRefresh(patch.autoRefreshMinutes)
+            : prev.autoRefreshMinutes,
+        widgetLayout:
+          patch.widgetLayout !== undefined
+            ? normalizeWidgetLayout(patch.widgetLayout)
+            : prev.widgetLayout,
+      };
+      saveSettings(next);
+      void emitCrossWindow("ivy:settings-changed", { settings: next });
+      return next;
+    });
   }, []);
 
   const resetSettings = useCallback(() => {
     const fresh = { ...DEFAULT_SETTINGS };
     setSettings(fresh);
     saveSettings(fresh);
+    void emitCrossWindow("ivy:settings-changed", { settings: fresh });
   }, []);
 
   const value = useMemo<SettingsContextValue>(
